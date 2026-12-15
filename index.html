@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor Trail Cam</title>
+<link rel="stylesheet" href="static/estilo.css">
+<link rel="icon" href="static/icone.ico" sizes="any">
+<link rel="icon" type="image/png" href="static/icone.png">
+<script src="demo-dados.js"></script>
+<script src="demo.js"></script>
+<script type="module" src="static/app.js"></script>
+</head>
+<body>
+<div class="aviso-novo" id="avisoNovo" hidden></div>
+<div class="aviso-novo" id="avisoVersao" hidden></div>
+<header class="topo"><div class="in">
+  <div class="marca"><div class="logo"><img src="static/icone.png" alt="" width="30" height="30"></div>
+    <div><b>EDITOR TRAIL CAM</b><small>@brazilianwildcats</small></div></div>
+  <nav class="etapas" id="etapas"></nav>
+  <button class="btn peq btn-visual" id="btnVisual" title="Tema da etiqueta das espécies e cores do vídeo">🎨 Etiquetas e cores</button>
+  <select id="idioma" class="seletor-idioma" title="Idioma / Language" aria-label="Idioma / Language" data-sem-traducao></select>
+</div></header>
+
+<main>
+  <!-- Etiquetas e cores (04/12/2026): tema da etiqueta e cores; montada por static/telas/visual.js -->
+  <section class="tela" id="telaVisual" data-tela="0"></section>
+
+  <!-- 1 · Pasta -->
+  <section class="tela" data-tela="1">
+    <div class="cab"><div><h1>Pasta dos vídeos</h1>
+      <p class="sub">Escolha a pasta com os vídeos de uma retirada da câmera. Fotos, arquivos .json e subpastas são ignorados; os registros
+        ficam em ordem de gravação. Nada nos originais é alterado. Para juntar várias retiradas num vídeo só, abra uma e use
+        “+ Juntar outra pasta”: tudo fica em ordem de data e, depois do vídeo pronto, cada pasta fica marcada como já usada.</p></div></div>
+    <div class="painel">
+      <div class="escolhe-pasta"><input id="dir" class="campo" type="text" placeholder="D:\Câmera de trilha\...\pasta dos vídeos" spellcheck="false">
+        <button class="btn" id="btnProcurar">Procurar…</button><button class="btn prim" id="btnAbrir">Abrir</button>
+        <button class="btn" id="btnJuntar" title="Juntar os vídeos de outra pasta nesta edição (ficam todos em ordem de data)">+ Juntar outra pasta…</button></div>
+    </div>
+    <div id="diag"></div>
+    <div id="pastaInfo"></div>
+    <details class="avancado" id="avancado"><summary>Opções avançadas</summary>
+      <div class="linha"><span>Idioma do vídeo e do YouTube</span><select class="campo" id="idiomaVideo" data-sem-traducao></select></div>
+      <p class="mut small">Normalmente tudo o que aparece no vídeo (etiquetas, avisos, encerramento, capa) e os textos do YouTube saem no idioma do programa. Escolha outro só se o vídeo for para um canal em outro idioma.</p>
+    </details>
+  </section>
+
+  <!-- 2 · Câmera -->
+  <section class="tela" data-tela="2">
+    <div class="cab"><div><h1>Qual câmera gravou?</h1>
+      <p class="sub">Define a intro (foto e LEDs da câmera), a capa e o modelo de edição. A sugestão vem do nome dos arquivos, da resolução e dos fps.</p></div></div>
+    <p id="camPorque" class="mut"></p>
+    <div class="cameras" id="cameras"></div>
+    <div class="painel" id="formCam" hidden style="margin-top:16px">
+      <div class="tit"><h2 id="camTit">Câmera nova</h2><p>foto da câmera de frente, com qualquer fundo — o programa tira o fundo (fundo branco liso, ou IA no computador) — ou PNG já sem fundo</p></div>
+      <div class="linha"><input class="campo" id="camNome" placeholder="Nome, ex.: Browning Patriot Pro" style="min-width:320px">
+        <input type="file" id="camArq" accept="image/png,image/jpeg,image/webp"><span id="camFotoMsg" class="small mut"></span></div>
+      <div class="linha" id="camRecorteLinha" hidden style="margin-top:10px"><span class="small">Tirar o fundo:</span>
+        <select class="campo" id="camRecorte"><option value="auto">Automático</option><option value="ia">IA (qualquer fundo)</option><option value="branco">Fundo branco liso</option></select>
+        <span id="camRecorteMsg" class="small mut"></span></div>
+      <div class="linha" style="margin-top:12px;align-items:flex-start;gap:14px">
+        <img id="camOrig" hidden title="foto escolhida" style="max-height:180px;border-radius:8px;background:#fff;padding:6px">
+        <img id="camPrev" hidden title="sem fundo (assim entra na intro)" style="max-height:180px;border-radius:8px;padding:6px;background:repeating-conic-gradient(#3a3f46 0% 25%,#262a30 0% 50%) 50%/18px 18px"></div>
+      <div style="margin-top:14px"><b>Modo de gravação</b> <span class="small mut">— aparece na intro (RESOLUTION · FRAME RATE · BITRATE) e é o bitrate da conversão</span></div>
+      <div class="linha" style="margin-top:8px">
+        <input type="number" class="campo" id="camW" placeholder="largura" style="width:96px"> <span class="mut">×</span>
+        <input type="number" class="campo" id="camH" placeholder="altura" style="width:96px">
+        <input type="number" class="campo" id="camFps" placeholder="fps" style="width:76px"><span class="mut small">fps</span>
+        <input type="number" class="campo" id="camMbps" placeholder="Mbps" step="0.5" style="width:86px"><span class="mut small">Mbps</span></div>
+      <div class="linha" style="margin-top:8px">
+        <button class="btn peq" id="btnCamPasta">Ler de um vídeo desta pasta</button>
+        <button class="btn peq" id="btnCamArq">Escolher um vídeo da câmera…</button>
+        <span id="camSonda" class="small mut">o ffprobe lê o arquivo e preenche os números</span></div>
+      <div class="linha" style="margin-top:14px"><button class="btn prim" id="btnCamSalvar">Cadastrar câmera</button>
+        <button class="btn fantasma" id="btnCamCancelar">Cancelar</button>
+        <button class="btn perigo" id="btnCamApagar" hidden style="margin-left:auto">Apagar esta câmera</button><span id="camMsg" class="small"></span></div>
+      <p class="small faint" style="margin:10px 0 0">Na intro animada a câmera nova aparece sem os LEDs acendendo. A temperatura da tarja é lida pelo OCR do Windows.
+        Só as câmeras que você cadastrou podem ser editadas depois; as do kit ficam fixas.</p>
+    </div>
+  </section>
+
+  <!-- 3 · Registros -->
+  <section class="tela" data-tela="3">
+    <div class="cab"><div><h1>Registros</h1>
+      <p class="sub">Para cada registro, escolha o animal, "Pessoa" ou exclua — você decide o que aparece. Clique na imagem para assistir e marcar o trecho, o zoom e a temperatura.
+        O mesmo animal em registros seguidos (&lt; 1 h) vira corte seco.</p></div></div>
+    <div class="painel">
+      <div class="linha">
+        <div class="opcoes cinco">
+          <label class="opcao"><input type="checkbox" id="showrec"><span><b>Contador REC</b><small>número de cada registro</small></span></label>
+          <label class="opcao"><input type="checkbox" id="showtemp"><span><b>Temperatura</b><small>lida da tarja da câmera</small></span></label>
+          <label class="opcao"><input type="checkbox" id="showmoon"><span><b>Fase da lua</b><small>nos registros à noite</small></span></label>
+          <label class="opcao"><input type="checkbox" id="showeco"><span><b>Ficha do animal</b><small>hábito, dieta e peso</small></span></label>
+          <label class="opcao"><input type="checkbox" id="showdays"><span><b>Dias passados</b><small>aviso quando muda o dia</small></span></label>
+        </div>
+        <button class="btn peq" id="btnPaineisPadrao" title="As próximas pastas começam com estas escolhas">Usar como padrão</button>
+      </div>
+    </div>
+    <details class="painel cadastro-esp dobra" id="painelInat">
+      <summary class="tit"><h2>➕ Cadastrar espécie nova</h2><p>o animal não está na lista? Busque e clique em <b>Inserir</b> — fica para sempre no programa</p></summary>
+      <div class="linha"><input class="campo grande" id="inatQ" placeholder="🔎 Digite o nome: português, inglês ou científico (ex.: gato-mourisco)"
+        autocomplete="off"><span id="inatMsg" class="small mut"></span></div>
+      <div id="inatPara" class="small" hidden></div>
+      <div id="inatRes" class="inat-lista"></div>
+      <div id="fichaEd" class="ficha-ed" hidden></div>
+    </details>
+    <details class="painel minhas-esp dobra" id="minhasEsp" hidden><summary class="tit"></summary><div id="minhasLista"></div></details>
+    <details class="painel" id="painelSens">
+      <summary style="cursor:pointer"><b>Espécies sensíveis</b> <span class="mut small">avisam ao serem escolhidas (ex.: muito caçadas)</span></summary>
+      <div class="linha" style="margin-top:10px" id="sensLista"></div>
+      <div class="linha" style="margin-top:8px"><select class="campo" id="sensAdd"></select><button class="btn peq" id="btnSensAdd">Adicionar</button></div>
+    </details>
+    <div class="barra-filtro" id="filtros"></div>
+    <div class="registros" id="registros"></div>
+  </section>
+
+  <!-- 4 · Textos e capa -->
+  <section class="tela" data-tela="4">
+    <div class="cab"><div><h1>Textos do YouTube e capa</h1>
+      <p class="sub">Rascunho automático a partir das espécies e dos dados do kit — revise tudo. Nunca cite o local.</p></div>
+      <button class="btn" id="btnRedo">Refazer rascunho</button></div>
+    <div id="txtIdioma"></div>
+    <div class="painel">
+      <div class="tit" style="margin:0"><label class="secao"><input type="checkbox" id="pTextos"><h2>Textos do YouTube</h2></label><p>arquivo .txt com título, descrição, capítulos e tags</p></div>
+    </div>
+    <div id="ytCorpo">
+    <div class="painel">
+      <div class="tit"><h2>Título</h2><span class="contador" id="ttn"></span></div>
+      <input type="text" class="campo largo" id="tt" maxlength="100">
+      <div style="margin-top:12px"><h3>Títulos alternativos <span class="faint small">· um por linha, para testar</span></h3>
+        <textarea class="campo" id="ta" rows="2"></textarea></div>
+    </div>
+    <div class="grade2">
+      <div class="painel"><div class="tit"><h2>Descrição</h2></div><textarea class="campo" id="ti" rows="6"></textarea></div>
+      <div class="painel"><div class="tit"><h2>Notas de campo</h2><p>uma espécie por linha</p></div><textarea class="campo" id="tn" rows="6"></textarea></div>
+    </div>
+    <div class="painel"><div class="tit"><h2>Capítulos</h2><span id="chw" class="small"></span></div><table class="lista" id="tch"></table></div>
+    <div class="grade2">
+      <div class="painel"><div class="tit"><h2>Tags</h2><span class="contador" id="tgn"></span></div><textarea class="campo" id="tg" rows="4"></textarea></div>
+      <div class="painel"><div class="tit"><h2>Hashtags</h2></div><input type="text" class="campo largo" id="th"></div>
+    </div>
+    </div>
+    <div class="painel">
+      <div class="tit"><label class="secao"><input type="checkbox" id="pCapa"><h2>Capa</h2></label><p>escolha o modelo e os textos · a prévia é exatamente a capa final</p></div>
+      <div class="modelos-capa" id="cvmod"></div>
+      <div class="editor-capa">
+        <div><div class="palco" id="palco"><img id="cvimg" draggable="false" alt="">
+          <div id="bxCam" class="bx" data-nome="câmera"></div>
+          <span class="selo carregando" id="cvm" hidden><span class="spinner"></span> atualizando</span></div></div>
+        <div class="controles-capa">
+          <div class="grupo"><b>Quadro</b>
+            <select class="campo" id="cvf"></select>
+            <div class="linha"><span class="mut small">em</span><input type="number" class="campo" id="cvt" step="0.1" min="0"><span class="mut small">s</span>
+              <button class="btn peq" id="btnCapaVideo">Escolher no vídeo</button></div>
+            <label class="chk small"><input type="checkbox" id="cln"> noite (fundo mais escuro)</label></div>
+          <div class="grupo"><b>Texto</b>
+            <label class="chk small"><input type="checkbox" id="ctx"> textos na capa</label>
+            <div id="ctxCampos" class="campos-capa">
+              <label class="rot">Título<input class="campo" id="cl1"></label>
+              <label class="rot">Subtítulo<input class="campo" id="cl2"></label>
+              <label class="rot">Linha pequena<input class="campo" id="cl3"></label>
+              <span class="faint small">linha vazia não aparece</span></div></div>
+          <div class="grupo"><b>Câmera</b>
+            <select class="campo" id="ccm"><option value="photo">foto da câmera</option><option value="name">só o nome</option><option value="none">sem câmera</option></select>
+            <div id="ccmCampos" class="campos-capa">
+              <div class="linha"><select class="campo" id="ccp"><option value="auto">canto do modelo</option><option value="tl">no alto à esquerda</option><option value="tr">no alto à direita</option>
+                <option value="bl">embaixo à esquerda</option><option value="br">embaixo à direita</option><option value="free">onde eu arrastei</option></select>
+                <select class="campo" id="ccz"><option value="s">pequena</option><option value="m">média</option><option value="l">grande</option></select></div></div></div>
+          <button class="btn" id="btnCapaSalvar">Salvar só a capa</button>
+          <span class="faint small">arquivo .jpeg no tamanho do vídeo, sem converter</span>
+          <span class="small" id="capaSalva"></span>
+        </div>
+      </div>
+    </div>
+    <div class="painel">
+      <div class="tit"><h2>Abertura do vídeo</h2><p>vale para todas as edições</p></div>
+      <div class="opcoes">
+        <label class="opcao"><input type="checkbox" id="pAbertura"><span><b>Câmera de trilha</b><small>intro com a sua câmera</small></span></label>
+        <label class="opcao"><input type="checkbox" id="perOn"><span><b>Período dos registros</b><small>10 s: datas, dias e disparos</small></span></label>
+      </div>
+    </div>
+    <div class="painel">
+      <div class="tit"><h2>Encerramento</h2><p>vale para todas as edições</p></div>
+      <div class="opcoes">
+        <label class="opcao"><input type="checkbox" id="pFim"><span><b>Encerramento</b><small>tela no fim do vídeo</small></span></label>
+        <span id="fimCorpoOp"><label class="opcao"><input type="checkbox" id="pTexto"><span><b>Texto e espécies</b><small>desmarcado: só a imagem</small></span></label></span>
+      </div>
+      <div id="fimCorpo">
+      <div id="textoCorpo">
+      <p class="small faint" style="margin:8px 0">no cartão final do vídeo (em inglês) · as letras diminuem sozinhas se a frase for comprida</p>
+      <label class="chk"><input type="checkbox" id="fimEdit"> <b>Editar os textos do encerramento</b></label>
+      <div class="grade2" style="margin-top:12px">
+        <label class="rot-l">Título<input class="campo largo" id="fimT" maxlength="40"></label>
+        <label class="rot-l">Frase datilografada<input class="campo largo" id="fimS" maxlength="80"></label></div>
+      <div id="vozBox" hidden style="margin-top:12px">
+        <label class="chk"><input type="checkbox" id="vozOn"> <b>Falar o encerramento com a sua voz</b></label>
+        <p class="small faint" id="vozNota" style="margin:8px 0 0">A gravação fala o texto padrão; o som do vídeo abaixa enquanto ela toca</p>
+      </div>
+      <p class="small faint" style="margin:8px 0 0">desmarcado = padrão “Thanks for watching” / “New trail cam wildlife every week. Subscribe so you don't miss the next one.”</p>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · Shorts -->
+  <section class="tela" data-tela="5">
+    <div class="cab"><div><h1>Shorts</h1>
+      <p class="sub">Vídeos verticais 810×1440 (15–40 s), um por vídeo escolhido, com etiqueta no rodapé, final “Enjoyed it? / Subscribe!”, capa vertical e .txt próprio.
+        Ficam em <b>Edição\Shorts</b> e são feitos logo depois do vídeo principal.</p></div></div>
+    <div class="painel">
+      <div class="linha">
+        <label class="chk"><input type="radio" name="shModo" id="shOn"> <b>Fazer Shorts</b></label>
+        <label class="chk"><input type="radio" name="shModo" id="shOff"> <b>Não quero fazer Shorts</b></label></div>
+    </div>
+    <div id="shCorpo">
+      <div class="painel">
+        <div class="tit"><h2>Escolha de 1 a 5 vídeos</h2><span class="selo amb" id="shQtd"></span></div>
+        <p class="small mut" style="margin:0 0 12px">clique para marcar ou desmarcar · só os momentos fortes</p>
+        <div class="miniaturas" id="shLista"></div>
+      </div>
+      <div id="shEditores"></div>
+      <div class="painel">
+        <div class="tit"><h2>Texto do final dos Shorts</h2><p>vale para todos os Shorts desta edição</p></div>
+        <div class="sh-fim">
+          <div class="sh-prev-fim" id="shPrevFim"></div>
+          <div style="display:grid;gap:10px;align-content:start">
+            <label class="chk"><input type="checkbox" id="shFimEdit"> <b>Editar o texto do final</b></label>
+            <label class="rot-l">Linha 1 · branca<input class="campo largo" id="shF1" maxlength="40"></label>
+            <label class="rot-l">Linha 2 · âmbar<input class="campo largo" id="shF2" maxlength="40"></label>
+            <span class="small faint">desmarcado = padrão “Enjoyed it?” / “Subscribe!”</span>
+            <div class="linha"><b class="small">Tempo na tela</b><button class="btn peq" id="shDurMenos">− 1 s</button>
+              <span class="selo amb" id="shDur"></span><button class="btn peq" id="shDurMais">+ 1 s</button>
+              <span class="small faint">no fim de cada Short · mínimo 3 s</span></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 · Revisar e editar -->
+  <section class="tela" data-tela="6">
+    <div id="revisao"></div>
+    <div id="conversao" hidden></div>
+  </section>
+</main>
+
+<footer class="acoes"><div class="in">
+  <button class="btn fantasma" id="btnVoltar">← Voltar</button>
+  <div class="status" id="status"></div>
+  <span id="salvoEm" class="small faint" title="o andamento fica salvo na pasta Edição dos vídeos" style="white-space:nowrap"></span>
+  <button class="btn prim" id="btnProx">Próximo →</button>
+</div></footer>
+
+<!-- player -->
+<div class="modal" id="player"><div class="caixa">
+  <div class="topo-m"><b id="vtitle"></b><span id="vinfo" class="selo amb"></span>
+    <button class="btn peq fantasma" id="btnFechar">Fechar <span class="kbd">Esc</span></button></div>
+  <div class="meio">
+    <div class="vwrap" id="vwrap"><video id="vv" controls></video><div id="zpick"></div><div id="zbox"></div><div id="zdot"></div>
+      <div id="shL" class="shfora"></div><div id="shR" class="shfora"></div>
+      <div id="shcrop"><span class="alca">⇔ arraste — o que aparece no Short</span><div class="sh-tag">etiqueta</div></div></div>
+    <div class="tl" id="tl"><div id="tlOutros"></div><div class="sel" id="tlsel"></div><div id="tlZmov"></div><div class="zmk" id="tlZi" title="onde o zoom começa"></div><div class="zmk out" id="tlZf" title="onde o zoom volta ao quadro inteiro"></div><div class="ph" id="tlph"></div></div>
+    <div class="blocos-m">
+      <div class="linha" id="abasTrecho"></div>
+      <div class="bloco-m" id="blocoTrecho"><b id="rotTrecho">Trecho</b>
+        <button class="btn peq prim" id="btnMarkA"><span id="txtMarkA">[ Marcar início</span> <span class="kbd">I</span></button>
+        <button class="btn peq prim" id="btnMarkB"><span id="txtMarkB">Marcar fim ]</span> <span class="kbd">O</span></button>
+        <button class="btn peq" id="btnVerTrecho">▶ Ver trecho <span class="kbd">P</span></button></div>
+      <div class="bloco-m" id="blocoZoom"><b>Zoom gradual</b>
+        <button class="btn peq" id="btnZoomMarca">⌖ Marcar o animal <span class="kbd">Z</span></button>
+        <input type="range" id="zr" min="1.25" max="1.4" step="0.05" value="1.35"><span id="zl" class="small">1.35×</span>
+        <button class="btn peq" id="btnZoomIni">↘ Zoom começa aqui</button><button class="btn peq fantasma" id="btnZoomIniDel" title="voltar ao automático (1,5 s depois do início do trecho)">×</button>
+        <button class="btn peq" id="btnZoomFim">↖ Zoom out aqui</button><button class="btn peq fantasma" id="btnZoomFimDel" title="sem zoom out (fica aproximado até o fim do trecho)">×</button>
+        <button class="btn peq" id="btnZoomPrev">▶ Prévia</button>
+        <button class="btn peq" id="btnZoomOrig" hidden>Voltar ao original</button>
+        <button class="btn peq fantasma" id="btnZoomDel">Tirar zoom</button>
+        <span id="zmsg" class="mut small"></span></div>
+    </div>
+  </div>
+  <div class="atalhos"><span><span class="kbd">Espaço</span> tocar/pausar</span><span><span class="kbd">←</span> <span class="kbd">→</span> quadro a quadro</span>
+    <span><span class="kbd">Shift</span>+<span class="kbd">←</span> 1 s</span><span id="atN"><span class="kbd">N</span> novo trecho</span><span id="atZoom">zoom: só se o animal estiver pequeno/longe; começa inteiro e aproxima até ~1,35×; marque onde começa e, se quiser, onde volta ao quadro inteiro</span></div>
+</div></div>
+
+<div class="toasts" id="toasts"></div>
+</body>
+</html>

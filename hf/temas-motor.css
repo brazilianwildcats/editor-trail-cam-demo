@@ -1,0 +1,88 @@
+/* Motor das etiquetas temáticas (prévia, 04/12/2026): fontes, etiquetas novas, etiqueta atual (E6) e o resto do visual.
+   Usado por previa-temas-etiqueta.html e previa-tela-tema.html. */
+@font-face { font-family: "Lato Black"; src: url("assets/fonts/Lato-Black.ttf"); font-weight: 900; }
+@font-face { font-family: "Inter SB"; src: url("assets/fonts/Inter-SemiBold.ttf"); font-weight: 600; }
+@font-face { font-family: "Inter M"; src: url("assets/fonts/Inter-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Segoe UI Italic"; src: url("assets/fonts/segoeuii.ttf"); font-style: italic; }
+/* fontes gratuitas para escolher no Ajuste fino (07/12/2026, do WildTag Studio; licenças em assets/fonts) */
+@font-face { font-family: "Inter B"; src: url("assets/fonts/Inter-Bold.ttf"); }
+@font-face { font-family: "Inter SBI"; src: url("assets/fonts/Inter-SemiBoldItalic.ttf"); }
+@font-face { font-family: "Inter BI"; src: url("assets/fonts/Inter-BoldItalic.ttf"); }
+@font-face { font-family: "DejaVu Sans B"; src: url("assets/fonts/DejaVuSans-Bold.ttf"); }
+@font-face { font-family: "DejaVu Serif B"; src: url("assets/fonts/DejaVuSerif-Bold.ttf"); }
+@font-face { font-family: "DejaVu Serif I"; src: url("assets/fonts/DejaVuSerif-Italic.ttf"); }
+@font-face { font-family: "DejaVu Sans I"; src: url("assets/fonts/DejaVuSans-Oblique.ttf"); }
+@font-face { font-family: "DejaVu Sans BI"; src: url("assets/fonts/DejaVuSans-BoldOblique.ttf"); }
+@font-face { font-family: "STIX I"; src: url("assets/fonts/STIXGeneralItalic.ttf"); }
+@font-face { font-family: "STIX B"; src: url("assets/fonts/STIXGeneralBol.ttf"); }
+:root { --halo: 0 0 1px #080a09, 0 0 2px #080a09, 0 0 3px #080a09, 0 2px 10px rgba(0,0,0,.85), 0 0 24px rgba(0,0,0,.55); }
+.slot { position: absolute; transform-origin: 0 100%; }
+/* ---------- resto do visual (REC, NEXT DAY, condições) — mesmo desenho do kit ---------- */
+.resto { position: absolute; inset: 0; pointer-events: none; }
+#rec { position: absolute; top: 38px; right: 30px; display: flex; align-items: center; gap: 14px; padding: 10px 22px 10px 18px; border-radius: 12px; background: var(--pn); box-shadow: 0 6px 18px rgba(0,0,0,.43); }
+#rec .dot { width: 18px; height: 18px; border-radius: 50%; background: #ff3b2f; box-shadow: 0 0 10px rgba(255,59,47,.9), 0 0 0 2px rgba(8,10,9,.8); }
+#rec .lbl { font-family: "Inter SB"; font-size: 22px; color: #fff; letter-spacing: 5px; text-shadow: var(--halo); }
+#rec .n { font-family: "Lato Black"; font-size: 46px; line-height: 52px; color: var(--acc); text-shadow: var(--halo); }
+#rec .tot { font-family: "Inter M"; font-size: 30px; color: rgb(215,222,216); text-shadow: var(--halo); }
+#cond { position: absolute; top: 122px; right: 30px; display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-radius: 12px; background: var(--pn); font-family: "Inter SB"; font-size: 24px; color: #fff; text-shadow: var(--halo); }
+#cond b { color: var(--acc); font-weight: 600; }
+#dias { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; }
+#dias .hl { width: 130px; height: 4px; background: var(--acc); box-shadow: 0 0 0 1px rgba(8,10,9,.7), 0 2px 8px rgba(0,0,0,.6); }
+#dias .pill { padding: 6px 30px; border-radius: 14px; background: var(--pn); font-family: "Lato Black"; font-size: 44px; color: #fff; text-shadow: var(--halo); white-space: nowrap; }
+
+/* ---------- etiquetas novas (temas 1–10) ---------- */
+.tg { position: relative; }
+.tg .cw { position: absolute; }
+.tg .cw > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.tg .med { position: absolute; filter: drop-shadow(0 6px 12px rgba(0,0,0,.6)); }
+.tg .med svg { position: absolute; overflow: visible; }
+.tg .txt { position: absolute; top: 0; display: flex; flex-direction: column; justify-content: center; }
+.tg .chips { display: flex; white-space: nowrap; align-items: center; gap: 10px; margin-bottom: 3px; height: 30px; }
+.tg .sp { background: var(--acc); color: #0c100e; font-family: "Inter SB"; font-weight: 600; font-size: 17px; letter-spacing: 2.5px; padding: 4px 12px 3px 13px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.tg .cd { border: 2px solid #fff; color: #fff; font-family: "Inter SB"; font-weight: 600; font-size: 16px; letter-spacing: 1px; padding: 1px 8px 0; border-radius: 7px; text-shadow: var(--halo); }
+.tg .cd.cor { border-color: transparent; text-shadow: none; }
+.tg .lb { color: #fff; font-family: "Inter SB"; font-weight: 600; font-size: 16px; letter-spacing: 1.5px; text-shadow: var(--halo); white-space: nowrap; }
+.tg .nm { font-family: var(--fn, "Lato Black"); font-weight: normal; font-size: 56px; line-height: 62px; color: #fff; text-shadow: var(--halo); white-space: nowrap; }
+.tg .scr { display: flex; align-items: center; height: 38px; }
+.tg.tg-barra:not(.mini) .nm { line-height: 56px; }
+.tg.tg-barra:not(.mini) .scr { height: 34px; }
+.tg .sci { font-family: var(--fs, "Segoe UI Italic"); font-style: normal; font-size: 31px; line-height: 38px; color: #e4e8e4; text-shadow: var(--halo); white-space: nowrap; }
+.tg .caret { width: 3px; height: 28px; background: var(--acc); margin-left: 4px; box-shadow: 0 0 0 1px #080a09; }
+.tg .dv { position: absolute; width: 3px; border-radius: 2px; background: var(--acc); box-shadow: 0 0 0 1px rgba(8,10,9,.6); transform-origin: 50% 0; }
+.tg .prog { position: absolute; height: 3px; border-radius: 2px; background: rgba(255,255,255,.18); }
+.tg .prog i { position: absolute; inset: 0; border-radius: 2px; background: var(--acc); transform-origin: 0 50%; }
+.ch { display: inline-block; white-space: pre; }
+.tg.mini > .chips { position: absolute; display: flex; align-items: center; gap: 7px; margin: 0; width: max-content; white-space: nowrap; }
+.tg.mini .sp { font-size: 12.5px; letter-spacing: 1.8px; padding: 3px 9px 2px 10px; border-radius: 5px; }
+.tg.mini .cd { font-size: 11.5px; padding: 0 6px; border-width: 1.5px; border-radius: 5px; }
+.tg.mini .lb { font-size: 11.5px; letter-spacing: 1.3px; }
+.tg.mini .nm { font-size: 40px; line-height: 46px; }
+.tg.mini .scr { height: 28px; }
+.tg.mini .sci { font-size: 22px; line-height: 28px; }
+.tg.mini .caret { width: 2px; height: 20px; }
+.tg.mini .med { filter: drop-shadow(0 3px 7px rgba(0,0,0,.6)); }
+.tg.tinta .txt .nm { color: var(--tinta); text-shadow: none; }
+.tg.tinta .txt .sci { color: var(--tinta); opacity: .8; text-shadow: none; }
+.tg.tinta:not(.mini) .lb { color: var(--tinta); text-shadow: none; }
+.tg.tinta:not(.mini) .cd:not(.cor) { border-color: var(--tinta); color: var(--tinta); text-shadow: none; }
+
+/* ---------- etiqueta atual (E6 · Carimbo) — cópia fiel de etiqueta_e6.py ---------- */
+.e6 { position: relative; display: inline-block; }
+.e6 .tabrow { display: flex; align-items: flex-end; gap: 12px; margin-left: 168px; }
+.e6 .tab { position: relative; display: inline-block; background: var(--acc); color: #0c100e; font-family: "Inter SB"; font-weight: 600; font-size: 18px; letter-spacing: 4px; padding: 7px 16px 6px 18px; border-radius: 8px 8px 0 0; box-shadow: 0 4px 12px rgba(0,0,0,.45); transform-origin: 0 100%; }
+.e6 .iucn { display: inline-flex; align-items: center; gap: 9px; background: rgba(12,16,14,.82); color: #fff; font-family: "Inter SB"; font-weight: 600; font-size: 17px; letter-spacing: 2px; padding: 5px 13px 5px 6px; border-radius: 8px 8px 0 0; box-shadow: 0 4px 12px rgba(0,0,0,.45); transform-origin: 0 100%; white-space: nowrap; }
+.e6 .iucn .c { padding: 1px 7px; border-radius: 4px; letter-spacing: 1px; }
+.e6 .card { position: relative; margin-left: 68px; padding: 16px 48px 22px 100px; }
+.e6 .cardbg { position: absolute; inset: 0; border-radius: 0 14px 14px 14px; background: var(--pn); box-shadow: 0 6px 18px rgba(0,0,0,.43); }
+.e6 .inner { position: relative; }
+.e6 .name { font-family: "Lato Black"; font-weight: 900; color: #fff; white-space: nowrap; font-size: 60px; line-height: 70px; text-shadow: var(--halo); }
+.e6 .sc { display: flex; align-items: center; height: 42px; }
+.e6 .sci { font-family: "Segoe UI Italic"; font-style: italic; color: rgb(215,222,216); white-space: nowrap; font-size: 33px; line-height: 42px; text-shadow: var(--halo); }
+.e6 .caret { width: 3px; height: 32px; background: var(--acc); margin-left: 4px; box-shadow: 0 0 0 1px #080a09; }
+.e6 .prog { position: absolute; left: 100px; right: 48px; bottom: 12px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.18); }
+.e6 .fill { position: absolute; inset: 0; border-radius: 2px; background: var(--acc); transform-origin: 0 50%; }
+.e6 .seal { position: absolute; left: 0; bottom: 6px; width: 136px; height: 136px; z-index: 3; }
+.e6 .badge { position: absolute; inset: 0; border-radius: 50%; background: var(--acc); color: #0c100e; box-shadow: 0 0 0 3px rgba(8,10,9,.9), 0 6px 18px rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
+.e6 .badge svg { width: 62%; height: 74%; overflow: visible; }
+.e6 .ringB { position: absolute; inset: -9px; border-radius: 50%; border: 3px dashed var(--acc); opacity: 0; filter: drop-shadow(0 0 2px #080a09); }
+.e6 .pulse { position: absolute; inset: 0; border-radius: 50%; border: 4px solid var(--acc); opacity: 0; }
