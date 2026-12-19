@@ -5,9 +5,9 @@
   try { const x = localStorage.getItem('idioma'); if (x && D.lang[x]) lg = x; } catch { /* sem storage */ }
   const L = D.lang[lg];
   const TXT = {
-    pt: { faixa: 'DEMONSTRAÇÃO · dados de exemplo, nada é convertido', baixar: 'Baixar o programa', video: 'Ver vídeo de exemplo', so: 'Disponível no programa instalado.', pronto: 'Na demo, a prévia da capa é pronta: mudar os textos não altera a imagem.', fechar: 'Fechar' },
-    en: { faixa: 'DEMO · sample data, nothing gets converted', baixar: 'Get the program', video: 'Watch a sample video', so: 'Available in the installed program.', pronto: 'In the demo the cover preview is ready-made: changing the texts does not change the picture.', fechar: 'Close' },
-    de: { faixa: 'DEMO · Beispieldaten, es wird nichts konvertiert', baixar: 'Programm herunterladen', video: 'Beispielvideo ansehen', so: 'Im installierten Programm verfügbar.', pronto: 'In der Demo ist die Titelbild-Vorschau vorgefertigt: Textänderungen ändern das Bild nicht.', fechar: 'Schließen' },
+    pt: { faixa: 'DEMONSTRAÇÃO · dados de exemplo, nada é convertido', video: 'Ver vídeo de exemplo', so: 'Disponível no programa instalado.', pronto: 'Na demo, a prévia da capa é pronta: mudar os textos não altera a imagem.', fechar: 'Fechar' },
+    en: { faixa: 'DEMO · sample data, nothing gets converted', video: 'Watch a sample video', so: 'Available in the installed program.', pronto: 'In the demo the cover preview is ready-made: changing the texts does not change the picture.', fechar: 'Close' },
+    de: { faixa: 'DEMO · Beispieldaten, es wird nichts konvertiert', video: 'Beispielvideo ansehen', so: 'Im installierten Programm verfügbar.', pronto: 'In der Demo ist die Titelbild-Vorschau vorgefertigt: Textänderungen ändern das Bild nicht.', fechar: 'Schließen' },
   }[lg];
   const nomeDe = (p) => String(p).split(/[\\/]/).pop();
   const base = (p) => nomeDe(p).replace(/\.[^.]+$/, '');
@@ -88,7 +88,6 @@
     const f = document.createElement('div');
     f.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;padding:8px 12px;background:#f2b024;color:#14180f;font:600 14px system-ui';
     f.innerHTML = `<span>${TXT.faixa}</span>
-      <a href="${D.link}" target="_blank" rel="noopener" style="background:#14180f;color:#fff;border-radius:6px;padding:5px 12px;text-decoration:none">${TXT.baixar}</a>
       ${D.video ? `<button type="button" style="background:#fff;border:0;border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer">${TXT.video}</button>` : ''}`;
     if (D.video) f.querySelector('button').onclick = video;
     document.body.prepend(f);
