@@ -848,6 +848,9 @@
  "Também nos Shorts (no alto, à direita)": "Also on Shorts (top right)",
  "Escolha a imagem do logotipo — sem ela, nada aparece no vídeo.": "Choose the logo image — without it, nothing shows on the video.",
  "Escreva o nome do canal — sem ele, nada aparece no vídeo.": "Type the channel name — without it, nothing shows on the video.",
+ "Cor do texto": "Text color",
+ "Outra cor…": "Other color…",
+ "Sombra": "Shadow",
  "Negrito": "Bold",
  "Itálico": "Italic",
  "<b>Primeira vez aqui?</b> Escolha um tema abaixo, ou continue com o <b>Mapa da trilha</b>, o visual que já vem escolhido. Esta tela só abre sozinha uma vez.": "<b>First time here?</b> Pick a theme below, or keep <b>Trail map</b>, the look that comes selected. This screen only opens by itself once.",
@@ -1187,5 +1190,6 @@
  "Depois": "Later",
  "Abriu uma janela com o atualizador. Siga o que aparece nela; depois o programa pede para reiniciar.": "An update window opened. Follow what it shows; afterwards the program asks you to restart.",
  "O atualizador não foi encontrado. Cole o comando de instalação de novo no PowerShell.": "The updater was not found. Paste the install command into PowerShell again.",
- "Há uma conversão em andamento. Atualize quando ela terminar.": "A conversion is in progress. Update when it finishes."
+ "Há uma conversão em andamento. Atualize quando ela terminar.": "A conversion is in progress. Update when it finishes.",
+ "A conversão foi interrompida e o vídeo ficou pela metade. Converta de novo.": "The conversion was interrupted and the video was left incomplete. Convert it again."
 }

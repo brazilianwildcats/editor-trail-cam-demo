@@ -532,6 +532,15 @@ details.vz-fino[open] > summary { margin-bottom: 12px; }
 @font-face { font-family: "Inter Marca"; src: url("../hf/assets/fonts/Inter-BoldItalic.ttf"); font-weight: 700; font-style: italic; }
 .vz-marca { position: absolute; z-index: 5; font-family: "Inter Marca"; font-weight: 600; color: #fff; white-space: nowrap; line-height: 1; pointer-events: none;
   text-shadow: 0 0 1px #080a09, 0 0 2px #080a09, 0 0 3px #080a09, 0 2px 8px rgba(0,0,0,.85), 0 0 16px rgba(0,0,0,.55); }
+/* paleta de cores da marca (19/12/2026): botão com a cor atual; ao clicar abre a grade de cores */
+.vz-pal-wrap { position: relative; display: inline-block; }
+.vz-pal-btn { display: inline-flex; align-items: center; gap: 8px; }
+.vz-sw-am { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #fff6; display: inline-block; }
+.vz-pal { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 212px; padding: 10px; border-radius: 10px; background: #15191a; border: 1px solid #ffffff22; box-shadow: 0 8px 24px #000a; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.vz-pal[hidden] { display: none; }
+.vz-sw { width: 28px; height: 28px; border-radius: 6px; border: 1px solid #ffffff44; cursor: pointer; padding: 0; }
+.vz-sw:hover, .vz-sw:focus-visible { outline: 2px solid var(--amber, #f2b024); outline-offset: 1px; }
+.vz-sw-outra { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted, #aab); }
 .vz-marca img { display: block; height: auto; max-width: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,.55)); }
 
 /* marcas do zoom na linha do tempo do player (07/12/2026): onde começa a aproximação e onde volta ao quadro inteiro */

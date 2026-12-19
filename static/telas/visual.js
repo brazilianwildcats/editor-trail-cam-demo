@@ -101,6 +101,9 @@ const ESTADO = ['tema', 'pecas', 'estilo', 'cores', 'escala', 'fonteNome', 'font
 function lembra() { P.hist.push(copia(Object.fromEntries(ESTADO.map((k) => [k, P[k]])))); if (P.hist.length > 40) P.hist.shift(); }
 function desfaz() { const h = P.hist.pop(); if (!h) return; Object.assign(P, h); tudo(); }
 
+const MC_PALETA = ['#ffffff', '#f2f2ee', '#c9ccc8', '#8d928e', '#3a3f3b', '#000000',
+  '#ffe14d', '#f2b024', '#ff8a00', '#ff4d3d', '#ff6fa5', '#b455ff',
+  '#4d7cff', '#27c4ff', '#2ee6c3', '#3ddc6a', '#a6e22e', '#d9a066'];   // paleta da marca do canal (19/12/2026)
 function esqueleto() {
   byId('telaVisual').innerHTML = `
     <div class="cab"><div><h1>${t('Etiquetas e cores')}</h1>
@@ -142,6 +145,13 @@ function esqueleto() {
               <label class="vz-cor">${t('Tamanho da letra')} <input type="range" id="mcFonte" min="14" max="90" step="1"></label>
               <label class="chk"><input type="checkbox" id="mcNegrito"> <b>${t('Negrito')}</b></label>
               <label class="chk"><input type="checkbox" id="mcItalico"> <i>${t('Itálico')}</i></label>
+              <span class="vz-pal-wrap">
+                <button type="button" class="btn peq vz-pal-btn" id="mcCorBtn"><i class="vz-sw-am" id="mcCorAm"></i> ${t('Cor do texto')}</button>
+                <div class="vz-pal" id="mcPal" hidden>
+                  ${MC_PALETA.map((c) => `<button type="button" class="vz-sw" data-c="${c}" style="background:${c}" title="${c}" aria-label="${c}"></button>`).join('')}
+                  <label class="vz-sw-outra">${t('Outra cor…')} <input type="color" id="mcCorLivre"></label>
+                </div>
+              </span>
             </div>
             <div id="mcLogo" class="vz-mc-linha">
               <span class="vz-mc-logo"><img id="mcLogoImg" alt=""></span>
@@ -152,6 +162,7 @@ function esqueleto() {
             </div>
             <div class="vz-mc-linha">
               <label class="vz-cor">${t('Transparência')} <input type="range" id="mcAlpha" min="0.15" max="1" step="0.01"></label>
+              <label class="vz-cor">${t('Sombra')} <input type="range" id="mcSombra" min="0" max="100" step="1"></label>
               <label class="chk"><input type="checkbox" id="mcShorts"> ${t('Também nos Shorts (no alto, à direita)')}</label>
             </div>
             <div class="vz-aviso" id="mcFalta" hidden>⚠ <span id="mcFaltaTxt"></span></div>
@@ -274,6 +285,16 @@ function montaPrevia() {
 }
 
 // ---------- marca do canal (05/12/2026): mesma conta do kit (px de um vídeo 1080p; acima da tarja) ----------
+function mcRgb(hex) { return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); }
+function mcEscura(hex) {   // luminância relativa < 0,12 (a mesma conta do kit): só preto e cinzas bem escuros ganham sombra clara
+  const [r, g, b] = mcRgb(hex).map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.12;
+}   // igual ao kit: letra escura = sombra clara
+function mcSombraCss(M) {   // text-shadow da prévia, com a mesma força do kit (sombra 0–100; 78 = o visual de sempre)
+  const s = Math.max(0, Math.min(100, M.sombra)) / 100; if (s <= 0) return 'none';
+  const c = mcEscura(M.cor) ? '245,245,240' : '8,10,9', g = mcEscura(M.cor) ? '255,255,255' : '0,0,0';
+  return `0 0 1px rgb(${c}), 0 0 2px rgb(${c}), 0 0 3px rgb(${c}), 0 2px 8px rgba(${g},${Math.min(1, .85 * s / .78).toFixed(2)}), 0 0 16px rgba(${g},${Math.min(1, .55 * s / .78).toFixed(2)})`;
+}
 function marcaPronta() { return M.ativa && (M.tipo === 'logo' ? !!INFO.marca_logo : !!M.texto.trim()); }
 function desenhaMarca() {
   const palco = byId('vzPalco'); if (!palco || !M) return;
@@ -282,9 +303,10 @@ function desenhaMarca() {
   const livre = (INFO.marca_livre || {})[P.fundo === 'noite' ? '2' : '1'] || 0.958;
   el = document.createElement('div'); el.className = 'vz-marca';
   el.style.cssText = `right:34px;bottom:${Math.round((1 - livre) * 1080 + 14)}px;opacity:${M.alpha}`;
-  if (M.tipo === 'logo') el.innerHTML = `<img src="${esc(INFO.marca_logo)}" alt="" style="width:${M.logo_larg}px">`;
+  if (M.tipo === 'logo') el.innerHTML = `<img src="${esc(INFO.marca_logo)}" alt="" style="width:${M.logo_larg}px;filter:${M.sombra > 0 ? `drop-shadow(0 2px 4px rgba(0,0,0,${Math.min(1, .55 * M.sombra / 78).toFixed(2)}))` : 'none'}">`;
   else {
     el.textContent = M.texto.trim(); el.style.fontSize = M.fonte + 'px';
+    el.style.color = M.cor; el.style.textShadow = mcSombraCss(M);
     el.style.fontWeight = M.negrito ? 700 : 600; el.style.fontStyle = M.italico ? 'italic' : 'normal';   // as mesmas fontes Inter do kit
   }
   palco.appendChild(el);
@@ -295,6 +317,7 @@ function mostraMarca() {
   byId('mcTexto').hidden = M.tipo !== 'texto'; byId('mcLogo').hidden = M.tipo !== 'logo';
   byId('mcNome').value = M.texto; byId('mcFonte').value = M.fonte; byId('mcNegrito').checked = !!M.negrito; byId('mcItalico').checked = !!M.italico; byId('mcLarg').value = M.logo_larg;
   byId('mcAlpha').value = M.alpha; byId('mcShorts').checked = M.shorts;
+  byId('mcSombra').value = M.sombra; byId('mcCorAm').style.background = M.cor; byId('mcCorLivre').value = M.cor;
   const img = byId('mcLogoImg'); img.hidden = !INFO.marca_logo; if (INFO.marca_logo) img.src = INFO.marca_logo;
   byId('mcFundo').hidden = !MC_FOTO;
   const falta = M.ativa && !marcaPronta();
@@ -320,6 +343,12 @@ function ligaMarca() {
   byId('mcLarg').oninput = (e) => muda('logo_larg', +e.target.value);
   byId('mcAlpha').oninput = (e) => muda('alpha', +e.target.value);
   byId('mcShorts').onchange = (e) => muda('shorts', e.target.checked);
+  byId('mcSombra').oninput = (e) => muda('sombra', +e.target.value);
+  byId('mcCorBtn').onclick = (e) => { e.stopPropagation(); byId('mcPal').hidden = !byId('mcPal').hidden; };   // paleta: abre e fecha no botão
+  $$('#mcPal .vz-sw').forEach((b) => (b.onclick = () => { byId('mcPal').hidden = true; muda('cor', b.dataset.c); }));
+  byId('mcCorLivre').oninput = (e) => muda('cor', e.target.value);
+  byId('mcPal').onclick = (e) => e.stopPropagation();
+  document.addEventListener('click', () => { const p = byId('mcPal'); if (p) p.hidden = true; });   // clicar fora fecha a paleta
   byId('mcEscolher').onclick = () => byId('mcArq').click();
   byId('mcArq').onchange = (e) => {
     const f = e.target.files[0]; if (!f) return;

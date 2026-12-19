@@ -140,7 +140,7 @@ async function criaFormato() {
   byId('btnFormato').disabled = true; byId('fmtMsg').innerHTML = '<span class="spinner"></span> ' + t('lendo os vídeos e criando o perfil…');
   try {
     const j = await post('/api/formato', { dir: S.dir });
-    toast(t('Perfil criado: {f} → saída {s}, {v} Mbps', { f: j.formato, s: j.saida, v: j.vbr }) + (j.nativo ? '' : ' ' + t('(reescalado)')), 'ok', 8000);
+    toast(t('Perfil criado: {f} → saída {s}, {v} Mbps', { f: j.formato, s: j.saida, v: j.vbr }), 'ok', 8000);
     await abrir();
   } catch (e) { byId('fmtMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; byId('btnFormato').disabled = false; }
 }

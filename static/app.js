@@ -153,6 +153,17 @@ async function reiniciaPrograma() {
   av.textContent = t('Não deu para reiniciar. Feche o programa e abra de novo.');
 }
 
+// vídeo que ficou pela metade porque o computador desligou no meio (17/12/2026): só avisa, não apaga
+async function avisaIncompletos() {
+  let v; try { v = (await get('/api/incompletos')).videos; } catch { return; }
+  if (!v || !v.length) return;
+  const av = byId('avisoCorte'); av.hidden = false;
+  av.innerHTML = `<span>${t('A conversão foi interrompida e o vídeo ficou pela metade. Converta de novo.')}</span>
+    <button class="btn peq prim" id="btnCorte">${t('Entendi')}</button>
+    <div class="novidades" data-sem-traducao>${v.map(esc).join('<br>')}</div>`;
+  byId('btnCorte').onclick = async () => { av.hidden = true; try { await post('/api/incompletos/entendi', {}); } catch { /* avisa de novo na próxima vez */ } };
+}
+
 async function inicia() {
   await carregaIdioma();
   traduzPagina();
@@ -170,6 +181,7 @@ async function inicia() {
   });
   setInterval(() => salvaAndamento(true), 60000);   // e a cada minuto, por garantia
   vigiaVersao();
+  avisaIncompletos();
   setTimeout(vigiaNovidade, 4000);   // sem atrasar a abertura
   on('mudou', () => { desenhaEtapas(); desenhaRodape(); });
   on('rec', () => { desenhaEtapas(); desenhaRodape(); });

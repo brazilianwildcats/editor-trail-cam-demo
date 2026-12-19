@@ -848,6 +848,9 @@
  "Também nos Shorts (no alto, à direita)": "Auch in Shorts (oben rechts)",
  "Escolha a imagem do logotipo — sem ela, nada aparece no vídeo.": "Wähle das Logobild — ohne es erscheint nichts im Video.",
  "Escreva o nome do canal — sem ele, nada aparece no vídeo.": "Gib den Kanalnamen ein — ohne ihn erscheint nichts im Video.",
+ "Cor do texto": "Textfarbe",
+ "Outra cor…": "Andere Farbe…",
+ "Sombra": "Schatten",
  "Negrito": "Fett",
  "Itálico": "Kursiv",
  "<b>Primeira vez aqui?</b> Escolha um tema abaixo, ou continue com o <b>Mapa da trilha</b>, o visual que já vem escolhido. Esta tela só abre sozinha uma vez.": "<b>Zum ersten Mal hier?</b> Wähle unten ein Design oder behalte die <b>Wegkarte</b>, den voreingestellten Look. Dieser Bildschirm öffnet sich nur einmal von selbst.",
@@ -1187,5 +1190,6 @@
  "Depois": "Später",
  "Abriu uma janela com o atualizador. Siga o que aparece nela; depois o programa pede para reiniciar.": "Ein Update-Fenster hat sich geöffnet. Folgen Sie den Hinweisen; danach bittet das Programm um einen Neustart.",
  "O atualizador não foi encontrado. Cole o comando de instalação de novo no PowerShell.": "Das Aktualisierungsprogramm wurde nicht gefunden. Fügen Sie den Installationsbefehl erneut in PowerShell ein.",
- "Há uma conversão em andamento. Atualize quando ela terminar.": "Eine Umwandlung läuft gerade. Aktualisieren Sie, wenn sie fertig ist."
+ "Há uma conversão em andamento. Atualize quando ela terminar.": "Eine Umwandlung läuft gerade. Aktualisieren Sie, wenn sie fertig ist.",
+ "A conversão foi interrompida e o vídeo ficou pela metade. Converta de novo.": "Die Konvertierung wurde unterbrochen und das Video ist unvollständig. Konvertieren Sie es erneut."
 }
