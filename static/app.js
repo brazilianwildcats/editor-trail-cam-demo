@@ -23,7 +23,7 @@ function salvaAndamento(ja = false) {
   if (!S.pasta || !S.dir) return;
   clearTimeout(T_SALVA);
   const grava = () => post('/api/estado', { dir: S.dir, estado: fotoEstado() })
-    .then(() => { byId('salvoEm').textContent = t('salvo {h}', { h: new Date().toLocaleTimeString(locale()).slice(0, 5) }); })
+    .then(() => { byId('salvoEm').textContent = t('salvo {h}', { h: new Date().toLocaleTimeString(locale(), { timeStyle: 'short' }) }); })
     .catch(() => { byId('salvoEm').textContent = t('não salvou — o programa está aberto?'); });
   if (ja) grava(); else T_SALVA = setTimeout(grava, 1000);
 }
