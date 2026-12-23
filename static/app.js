@@ -44,10 +44,18 @@ function desenhaEtapas() {
   byId('etapas').innerHTML = ETAPAS().map((nome, k) => {
     const n = k + 1, atual = n === S.etapa, pode = !CONVERTENDO && alcancavel(n);
     const feita = n < S.etapa && !bloqueio(n), aviso = n === 3 && S.pasta && pendencias().length && S.etapa >= 3;
-    return `<button class="etapa ${atual ? 'atual' : ''} ${feita ? 'feita' : ''} ${aviso && !atual ? 'aviso' : ''}" data-n="${n}" ${pode || atual ? '' : 'disabled'}>
-      <span class="num">${feita ? '✓' : n}</span>${nome}</button>`;
+    return `<button class="etapa ${atual ? 'atual' : ''} ${feita ? 'feita' : ''} ${aviso && !atual ? 'aviso' : ''}" data-n="${n}" title="${nome}" aria-label="${n} · ${nome}" ${atual ? 'aria-current="step"' : ''} ${pode || atual ? '' : 'disabled'}>
+      <span class="num">${feita ? '✓' : n}</span><span class="nome">${nome}</span></button>`;
   }).join('');
   $$('.etapa').forEach((b) => (b.onclick = () => vai(+b.dataset.n)));
+  cabeEtapas();
+}
+// as 6 etapas aparecem sempre, em qualquer largura e idioma (23/12/2026): sem espaço, a barra primeiro aperta ("justa")
+// e depois mostra o nome só da etapa atual ("curta"; nas outras fica o número, com o nome ao passar o mouse); em janela muito estreita some o nome do programa ("minima")
+function cabeEtapas() {
+  const topo = document.querySelector('.topo'), e = byId('etapas');
+  topo.classList.remove('justa', 'curta', 'minima');
+  for (const c of ['justa', 'curta', 'minima']) if (e.scrollWidth > e.clientWidth) topo.classList.add(c);
 }
 
 function desenhaRodape() {
@@ -171,6 +179,7 @@ async function inicia() {
   iniciaPlayer();
   pasta.inicia(); camera.inicia(); registros.inicia(); textos.inicia(); shorts.inicia(); editar.inicia();
   visual.inicia(() => CONVERTENDO);
+  new ResizeObserver(cabeEtapas).observe(document.querySelector('.topo .in'));   // a janela mudou de tamanho: a barra se ajusta
   byId('btnVoltar').onclick = () => vai(S.etapa - 1);
   byId('btnProx').onclick = () => vai(S.etapa + 1);
   on('pasta', () => { desenhaEtapas(); desenhaRodape(); byId('salvoEm').textContent = ''; });

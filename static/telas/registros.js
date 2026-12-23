@@ -379,7 +379,7 @@ export function desenhaMinhas() {
   const minhas = (P.minhas || Object.keys(P.fichas || {})).filter((sci) => P.species.some((s) => s[1] === sci));   // só as da pessoa
   byId('minhasEsp').hidden = !minhas.length;
   if (!minhas.length) return;
-  byId('minhasEsp').querySelector('.tit').innerHTML = `<h2>🐾 ${t('Espécies que você cadastrou ({n})', { n: minhas.length })}</h2><p>${t('clique para abrir · clique numa espécie para corrigir nome, status IUCN, ficha ou apagar')}</p>`;
+  byId('minhasEsp').querySelector('.tit').innerHTML = `<h2><span class="ico-claro">🐾</span> ${t('Espécies que você cadastrou ({n})', { n: minhas.length })}</h2><p>${t('clique para abrir · clique numa espécie para corrigir nome, status IUCN, ficha ou apagar')}</p>`;
   const abertas = new Set([...byId('minhasLista').querySelectorAll('.minha.aberta')].map((x) => x.dataset.sci));   // continuam abertas ao redesenhar
   byId('minhasLista').innerHTML = minhas.map((sci) => {
     const en = P.species.find((s) => s[1] === sci)[0], pt = (P.pt || {})[sci] || '';

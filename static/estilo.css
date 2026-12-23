@@ -8,7 +8,7 @@
   --line-strong: #3a473d;
   --text: #e9ede5;
   --muted: #98a397;
-  --faint: #6c776b;
+  --faint: #848f83;   /* contraste de pelo menos 4,5 sobre --bg, --surface e --surface-2 (23/12/2026) */
   --amber: #e6a91e;
   --amber-strong: #f2b92e;
   --amber-soft: rgba(230, 169, 30, .14);
@@ -52,6 +52,14 @@ img { max-width: 100%; }
 .etapa.atual { color: var(--text); border-color: var(--line-strong); background: var(--surface); }
 .etapa.atual .num { background: var(--amber); color: #15110a; }
 .etapa:not(:disabled):not(.atual):hover { background: var(--surface); color: var(--text); }
+/* sem espaço para os 6 nomes (23/12/2026; app.js, cabeEtapas): 1º aperta, depois só a etapa atual mostra o nome */
+.topo.justa .in { gap: 14px; }
+.topo.justa .etapas { gap: 1px; }
+.topo.justa .etapa { gap: 6px; padding-left: 4px; padding-right: 8px; font-size: 14px; }
+.topo.curta .etapas { gap: 4px; }
+.topo.curta .etapa:not(.atual) { padding: 5px; }
+.topo.curta .etapa:not(.atual) .nome { display: none; }
+.topo.minima .marca > div:last-child { display: none; }
 
 /* ---------- conteúdo ---------- */
 main { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 28px 24px 120px; }
@@ -65,6 +73,7 @@ h2 { font: 650 17px/1.3 var(--font-display); margin: 0 0 4px; }
 h3 { font-size: 14px; font-weight: 650; margin: 0 0 6px; color: var(--text); }
 .mut { color: var(--muted); }
 .faint { color: var(--faint); }
+.ico-claro { filter: brightness(1.9); }   /* emoji escuro (🐾) sobre o fundo escuro */
 .small { font-size: 13px; }
 .err { color: var(--err); }
 .ok { color: var(--ok); }
@@ -108,7 +117,7 @@ input[type=range] { accent-color: var(--amber); }
   background: var(--surface-3); color: var(--muted); white-space: nowrap; }
 .selo.amb { background: var(--amber-soft); color: var(--amber); }
 .selo.ok { background: var(--ok-soft); color: var(--ok); }
-.selo.err { background: var(--err-soft); color: var(--err); }
+.selo.err { background: var(--err-soft); color: #ec7f78; }   /* mais claro que --err: contraste de 4,5 sobre o fundo do selo (23/12/2026) */
 .selo.noite { background: #1d2440; color: #a8b6ff; }
 
 /* ---------- tela 1 ---------- */
@@ -355,6 +364,8 @@ label.rot-l { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 #shcrop .alca { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); pointer-events: auto; cursor: ew-resize;
   background: var(--amber); color: #15110a; font: 700 11px/1 var(--font); padding: 5px 9px; border-radius: 999px; white-space: nowrap; user-select: none; touch-action: none; }
 .sh-campos { display: grid; gap: 12px; align-content: start; }
+.sh-campos .rot { display: grid; gap: 6px; }   /* título do YouTube: nome em cima e campo na largura toda (23/12/2026) */
+.sh-campos .rot .campo { width: 100%; }
 .sh-campos input[type=number] { width: 80px; }
 [data-trechos] { display: grid; gap: 6px; }   /* vários trechos num Short (03/12/2026) */
 .sh-trecho { padding: 4px 6px; border-radius: var(--radius-s); border: 1px solid transparent; }
@@ -372,7 +383,9 @@ label.rot-l { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 
 /* botões de conversão (01/12/2026): GPU padrão, CPU qualidade máxima, prévia */
 .conv-botoes { display: grid; gap: 10px; margin-top: 8px; }
-.conv-op { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+/* explicação sempre ao lado do seu botão (quebra a linha ali mesmo); só em janela muito estreita ela desce (23/12/2026) */
+.conv-op { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: center; gap: 4px 14px; }
+@media (max-width: 700px) { .conv-op { grid-template-columns: 1fr; } .conv-botoes { gap: 18px; } }
 .conv-op .btn { width: 250px; min-width: 250px; justify-content: flex-start; white-space: nowrap; }
 
 /* cadastro de espécie em destaque (01/12/2026) */
@@ -430,6 +443,7 @@ body.vz-aberto .etapas { opacity: .45; }
 .vz-palco { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
 .vz-palco > img, .vz-cena > img { position: absolute; left: 0; bottom: 0; width: 1920px; height: 1080px; max-width: none; object-fit: cover; }
 .vz-rotulo { position: absolute; left: 10px; top: 8px; z-index: 5; }
+.vz-rotulo.selo.amb { background: rgba(10, 13, 11, .82); }   /* sobre a foto: fundo escuro para dar para ler (23/12/2026) */
 .vz-ctrl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .vz-sep { width: 1px; height: 22px; background: var(--line-strong); margin: 0 4px; }
 .vz-lado { display: flex; flex-direction: column; gap: 12px; }
