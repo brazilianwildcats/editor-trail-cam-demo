@@ -18,6 +18,12 @@ export function debounce(fn, ms) {
   return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
 }
 
+// lista (select) escolhida com o mouse devolve as teclas para a tela; quem escolhe pelo teclado continua nela até Enter ou Esc (25/12/2026)
+let TECLA = false;
+document.addEventListener('pointerdown', () => { TECLA = false; }, true);
+document.addEventListener('keydown', (ev) => { TECLA = ev.key !== 'Enter'; }, true);
+export const soltaLista = (s) => { if (!TECLA) s.blur(); };
+
 export function toast(msg, tipo = 'info', ms = 4000) {
   const el = document.createElement('div');
   el.className = 'toast ' + tipo;

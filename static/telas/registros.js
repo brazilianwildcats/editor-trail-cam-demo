@@ -1,13 +1,14 @@
 // Tela 3 · Registros: um cartão por registro (animal, trechos, zoom, temperatura) + encerramento.
 // Vários trechos no mesmo vídeo (30/11/2026): cada trecho vira um registro no vídeo, com corte seco entre eles.
-import { byId, esc, fx, fdt, toast, debounce, nomeArq } from '../util.js';
-import { S, on, emit, caminho, ordemEsp, nomeEsp, ordenados, primeiro, duracaoTotal, sobrepostos, novoTrecho, ordena, fimMax, trocaEspecies } from '../estado.js';
+import { byId, esc, fx, fdt, toast, debounce, nomeArq, soltaLista } from '../util.js';
+import { S, on, emit, caminho, ordemEsp, nomeEsp, primeiro, duracaoTotal, sobrepostos, novoTrecho, ordena, fimMax, trocaEspecies, spGuardado, spDeGuardado, podeShort, SHORT_MAX } from '../estado.js';
 import { get, post, thumbUrl } from '../api.js';
-import { abrePlayer } from '../player.js';
+import { abrePlayer, atualizaPlayer, registroAberto } from '../player.js';
 import { t, tp, idioma } from '../i18n.js';
 import { seloData } from './pasta.js';
 
 let FILTRO = 'todos';
+const FIXOS = new Set();   // registros mudados com o filtro ligado: continuam à vista até clicar num filtro (25/12/2026)
 
 function opcoes() {
   const sens = new Set(S.pasta.sensiveis || []);
@@ -19,8 +20,9 @@ function opcoes() {
 }
 
 const exc = (r) => r.sp.startsWith('x:');
+const trechoRuim = (r) => r.trechos.some((x) => x.b - x.a < 1 || x.b - x.a > S.pasta.max_len + 0.05) || sobrepostos(r);
 function selos(r) {
-  const s = [], ruim = r.trechos.some((x) => x.b - x.a < 1 || x.b - x.a > S.pasta.max_len + 0.05) || sobrepostos(r);
+  const s = [], ruim = trechoRuim(r);
   if (exc(r)) s.push(`<span class="selo">${t('excluído')}</span>`);
   else if (r.sp.startsWith('s:') && (S.pasta.sensiveis || []).includes(S.pasta.species[+r.sp.slice(2)][1]))
     s.push(`<span class="selo err" title="${t('espécie sensível')}">${t('⚠ sensível')}</span>`);
@@ -36,8 +38,8 @@ function selos(r) {
 
 function cartao(r, i) {
   return `<div class="reg" id="reg${i}" data-i="${i}">
-    <div class="foto" data-act="play"><img loading="lazy" alt="">
-      <span class="num">${i + 1}</span><div class="tags"></div><div class="play"><span>${t('▶ Assistir e marcar')}</span></div></div>
+    <div class="foto" data-act="play" role="button" tabindex="0" aria-label="${i + 1} · ${esc(nomeArq(r))} · ${t('▶ Assistir e marcar').replace('▶ ', '')}"><img loading="lazy" alt="">
+      <div class="cima"><span class="num">${i + 1}</span><span class="aqui">${t('Você parou aqui')}</span></div><div class="tags"></div><div class="play"><span>${t('▶ Assistir e marcar')}</span></div></div>
     <div class="corpo">
       <div class="meta"><span><b>${esc(nomeArq(r))}</b> · ${fdt(r.dt)} · ${r.dur.toFixed(0)} s${seloData(r)}</span>
         <label class="chk small"><input type="checkbox" data-f="night"> ${t('noite')}</label></div>
@@ -74,6 +76,9 @@ function atualiza(i, semFiltro) {   // semFiltro: quem chama aplica o filtro uma
   const r = S.recs[i], c = byId('reg' + i); if (!c) return;
   c.classList.toggle('exc', exc(r));
   c.classList.toggle('falta', !r.sp);
+  c.classList.toggle('apr', !!r.sp && !exc(r) && !trechoRuim(r));   // escolhido e sem nada para corrigir
+  c.classList.toggle('parou', r.file === S.parou);
+  if (FOTO[i]) FOTO[i].temp = fotoTemp(r);   // a leitura da tarja não é mudança da pessoa: fica fora do Desfazer
   c.querySelector('[data-f=sp]').value = r.sp;
   c.querySelector('[data-f=night]').checked = !!r.night;
   const inp = c.querySelector('[data-f=temp]');
@@ -98,12 +103,12 @@ function desenhaFiltros() {
   const c = contagens();
   const f = [['todos', t('Todos')], ['falta', t('Faltam escolher')], ['animal', t('Com animal')], ['exc', t('Excluídos')]];
   byId('filtros').innerHTML = f.map(([k, nome]) => `<button class="filtro ${FILTRO === k ? 'on' : ''}" data-k="${k}">${nome} · ${c[k]}</button>`).join('');
-  byId('filtros').querySelectorAll('.filtro').forEach((b) => (b.onclick = () => { FILTRO = b.dataset.k; desenhaFiltros(); aplicaFiltro(); }));
+  byId('filtros').querySelectorAll('.filtro').forEach((b) => (b.onclick = () => { FILTRO = b.dataset.k; FIXOS.clear(); desenhaFiltros(); aplicaFiltro(); }));
 }
 function aplicaFiltro() {
   S.recs.forEach((r, i) => {
     const c = byId('reg' + i); if (!c) return;
-    const mostra = FILTRO === 'todos' || (FILTRO === 'falta' && !r.sp) || (FILTRO === 'exc' && r.sp && exc(r)) || (FILTRO === 'animal' && r.sp && !exc(r));
+    const mostra = FIXOS.has(i) || FILTRO === 'todos' || (FILTRO === 'falta' && !r.sp) || (FILTRO === 'exc' && r.sp && exc(r)) || (FILTRO === 'animal' && r.sp && !exc(r));
     c.hidden = !mostra;
   });
 }
@@ -143,6 +148,8 @@ export function lerTemps(forcar, so) {
 let desenhado = null;
 export function desenha() {
   if (!S.pasta) return;
+  if (DONO !== S.recs) { DONO = S.recs; HIST.length = 0; FIXOS.clear(); ULTIMO = ''; }   // outra pasta: nada da anterior para desfazer
+  FOTO = S.recs.map(retrato); botoesDesfazer();
   byId('showtemp').checked = S.showTemp;
   byId('showrec').checked = S.showRec; byId('showmoon').checked = S.showMoon;
   byId('showeco').checked = S.showEco; byId('showdays').checked = S.showDays;
@@ -155,7 +162,121 @@ export function desenha() {
   desenhaFiltros(); desenhaSensiveis(); desenhaMinhas();
 }
 
-function mudou(i) { S.sujoRegs = true; atualiza(i); desenhaFiltros(); emit('mudou'); }
+function mudou(i, junto) { registra(i, junto); FIXOS.add(i); marcaParou(i); S.sujoRegs = true; atualiza(i); desenhaFiltros(); emit('mudou'); }
+
+// ---- desfazer (25/12/2026, como no Trailcut): cada mudança da pessoa guarda como o registro estava antes, só no que mudou.
+// FOTO = como cada registro está agora; HIST = as mudanças, da mais antiga para a mais nova.
+let FOTO = [], DONO = null;
+const HIST = [], HIST_MAX = 200;
+const fotoTemp = (r) => JSON.stringify([r.temp ?? '', r.tempSrc || '']);
+const retrato = (r) => ({ sp: spGuardado(r.sp), trechos: JSON.stringify(r.trechos), night: !!r.night, temp: fotoTemp(r) });
+function registra(i, junto = '') {   // junto: passos seguidos do mesmo controle (nível do zoom, lista pelo teclado) contam como uma mudança
+  const antes = FOTO[i], agora = retrato(S.recs[i]), campos = antes ? Object.keys(agora).filter((k) => agora[k] !== antes[k]) : [];
+  FOTO[i] = agora;
+  if (!campos.length) return;
+  const u = HIST.at(-1), hora = Date.now();
+  if (junto && u && u.i === i && u.junto === junto && hora - u.hora < 1000) { u.hora = hora; return; }
+  const m = { i, junto, hora, antes: Object.fromEntries(campos.map((k) => [k, antes[k]])) };
+  if (campos.includes('sp')) m.short = JSON.stringify(S.shorts.items.find((x) => x.file === S.recs[i].file) || null);   // excluir o registro tira o Short dele
+  HIST.push(m); if (HIST.length > HIST_MAX) HIST.shift();
+  botoesDesfazer();
+}
+function botoesDesfazer() { document.querySelectorAll('.desfazer').forEach((b) => { b.disabled = !HIST.length; }); }
+function desfaz() {
+  const u = HIST.pop(); if (!u) return;
+  const r = S.recs[u.i], a = u.antes, sh = JSON.parse(u.short || 'null');
+  if ('sp' in a) r.sp = spDeGuardado(a.sp);
+  if ('trechos' in a) r.trechos = JSON.parse(a.trechos);
+  if ('night' in a) r.night = a.night;
+  if ('temp' in a) { [r.temp, r.tempSrc] = JSON.parse(a.temp); if (r.tempSrc === 'lendo') r.tempSrc = ''; }
+  if (sh && podeShort(r) && S.shorts.items.length < SHORT_MAX && !S.shorts.items.some((x) => x.file === sh.file)) S.shorts.items.push(sh);
+  FOTO[u.i] = retrato(r); botoesDesfazer();
+  byId('reg' + u.i).querySelector('.cortes').innerHTML = '';   // redesenha os trechos mesmo com o cursor num deles
+  mudou(u.i); lerTemps(false, [u.i]);
+  if (registroAberto() < 0) mostraRegistro(u.i);
+  else if (registroAberto() === u.i) atualizaPlayer();
+  else abreRegistro(u.i);
+  document.querySelectorAll('.toast.troca').forEach((x) => x.remove());   // vários Ctrl+Z seguidos: um aviso só
+  toast(t('Desfeito: {n}', { n: nomeArq(r) }), 'troca', 2500);
+}
+
+// ---- "Você parou aqui" (25/12/2026): o último registro aberto ou mudado fica destacado; vai no andamento salvo da pasta
+function marcaParou(i) {
+  const antes = iParou();
+  S.parou = S.recs[i].file;
+  for (const k of [antes, i]) byId('reg' + k)?.classList.toggle('parou', k === i);
+}
+const iParou = () => S.recs.findIndex((r) => r.file === S.parou);
+const aVista = (i) => i >= 0 && !!byId('reg' + i) && !byId('reg' + i).hidden;
+function mostraRegistro(i, onde = 'nearest') {   // nearest: se o quadro já está à vista, a tela não se mexe
+  const vai = () => byId('reg' + i)?.scrollIntoView({ block: onde });
+  vai(); requestAnimationFrame(vai);   // os quadros de cima só ganham a altura certa depois do 1º desenho
+}
+export function voltaOndeParou() {   // ao entrar na tela 3
+  const i = iParou();
+  FIXOS.clear(); if (i >= 0) FIXOS.add(i);
+  aplicaFiltro();
+  if (i >= 0) mostraRegistro(i, 'center');
+}
+
+function vizinho(i, passo) { for (let k = i + passo; k >= 0 && k < S.recs.length; k += passo) if (aVista(k)) return k; return -1; }
+
+// ---- tamanho dos quadros (25/12/2026, como no Trailcut): a escolha fica no navegador; Grande = o tamanho de sempre
+function tamanhoGuardado() { try { const x = localStorage.getItem('tamanhoQuadros'); if (['p', 'm', 'g'].includes(x)) return x; } catch { /* sem storage */ } return 'g'; }
+function usaTamanho(x) {
+  byId('registros').dataset.tam = x;
+  byId('tamanho').querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.tam === x); b.setAttribute('aria-pressed', b.dataset.tam === x); });
+}
+
+// ---- teclado na grade (25/12/2026, como no Trailcut): ← → mudam o quadro destacado, Enter abre o vídeo, A repete o último animal, D exclui
+let ULTIMO = '';   // último animal escolhido nesta pasta (nome científico, "Pessoa" ou não identificado)
+function destaca(i) { marcaParou(i); mostraRegistro(i); byId('reg' + i).querySelector('.foto').focus({ preventScroll: true }); }
+function repeteAnimal(i) {
+  const sp = spDeGuardado(ULTIMO);
+  if (sp) escolheAnimal(i, sp); else toast(t('Escolha antes um animal na lista: a tecla A repete o último'), 'info', 3500);
+}
+function teclaNaGrade(ev) {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || byId('player').classList.contains('on') || document.querySelector('.tela.on')?.dataset.tela !== '3') return;
+  const alvo = ev.target.closest ? ev.target : document.body, lista = alvo.closest('.reg select');
+  let k = ev.key.toLowerCase();
+  if (lista && k === 'escape') { destaca(+lista.closest('.reg').dataset.i); return; }   // sai da lista de animais e volta para o quadro
+  if (alvo.closest('textarea, select, input:not([type=checkbox]):not([type=range])')) return;
+  if (k === ' ' && alvo.matches('.foto')) k = 'enter';   // a foto é um botão: Espaço também abre
+  if (!['arrowleft', 'arrowright', 'enter', 'a', 'd'].includes(k) || (k === 'enter' && alvo.closest('button, a, input, summary, label'))) return;
+  const i = iParou(), seta = k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0;
+  if (seta || !aVista(i)) {   // nada destacado à vista: a 1ª tecla só mostra onde está, sem mudar nada
+    let n = seta && i >= 0 ? vizinho(i, seta) : -1;
+    if (n < 0) n = aVista(i) ? i : vizinho(-1, 1);
+    if (n >= 0) { ev.preventDefault(); destaca(n); }
+    return;
+  }
+  ev.preventDefault();
+  if (k === 'enter') abreRegistro(i); else if (k === 'd') escolheAnimal(i, 'x:excluir'); else repeteAnimal(i);
+}
+
+// ---- a janela do vídeo aberta por esta tela: anda entre os quadros à vista (respeita o filtro) e escolhe o animal
+const NAV = {
+  opcoes, vizinho, escolhe: escolheAnimal, repete: repeteAnimal, exclui: (i) => escolheAnimal(i, 'x:excluir'), abre: (i) => abreRegistro(i),
+  fechou(i) { FIXOS.add(i); aplicaFiltro(); destaca(i); },
+};
+function abreRegistro(i, j = 0) { marcaParou(i); abrePlayer(i, exc(S.recs[i]) ? 'view' : 'rec', j, null, null, NAV); }
+
+function escolheAnimal(i, sp) {   // no quadro ou na janela do vídeo
+  const r = S.recs[i];
+  if (sp === 'novo') {   // vai para o cadastro; a espécie inserida já fica neste vídeo
+    PARA = i;
+    byId('inatPara').hidden = false;
+    byId('inatPara').innerHTML = t('a espécie que você inserir vai direto para o <b>registro {n}</b> · <a href="#" id="inatParaX">cancelar</a>', { n: i + 1 });
+    byId('inatParaX').onclick = (e) => { e.preventDefault(); PARA = null; byId('inatPara').hidden = true; };
+    byId('painelInat').open = true;
+    setTimeout(() => { byId('painelInat').scrollIntoView({ block: 'center', behavior: 'smooth' }); byId('inatQ').focus({ preventScroll: true }); }, 50);
+    return;
+  }
+  r.sp = sp; if (sp && !exc(r)) ULTIMO = spGuardado(sp);
+  if (r.sp.startsWith('s:') && (S.pasta.sensiveis || []).includes(S.pasta.species[+r.sp.slice(2)][1]))
+    toast(t('Espécie sensível (muito caçada) — confira se quer mostrar.'), 'info', 4500);
+  mudou(i, 'sp'); lerTemps(false, [i]);   // escolheu o animal: lê a temperatura deste registro (se ainda não leu)
+}
 
 // ---- espécie nova pelo iNaturalist (sugestões enquanto digita; "Inserir" grava para sempre)
 let ACHADOS = [], PARA = null;   // PARA = registro que receberá a espécie inserida
@@ -200,7 +321,7 @@ async function insereInat(k, botao) {
     let volta = null;   // registro para onde a tela volta quando o cadastro terminar
     if (PARA !== null) {   // veio da lista de um registro: já escolhe a espécie nele
       const k = S.pasta.species.findIndex((s) => s[1] === j.sci);
-      if (k >= 0 && S.recs[PARA]) { S.recs[PARA].sp = 's:' + k; S.sujoRegs = true; }
+      if (k >= 0 && S.recs[PARA]) { S.recs[PARA].sp = 's:' + k; S.sujoRegs = true; ULTIMO = spGuardado('s:' + k); registra(PARA); FIXOS.add(PARA); marcaParou(PARA); }
       volta = PARA; PARA = null; byId('inatPara').hidden = true;
     }
     desenhado = null; desenha(); emit('mudou');
@@ -229,37 +350,23 @@ export function inicia() {
   g.addEventListener('change', (ev) => {
     const c = ev.target.closest('.reg'); if (!c) return;
     const i = +c.dataset.i, r = S.recs[i], f = ev.target.dataset.f;
-    if (f === 'sp' && ev.target.value === 'novo') {   // vai para o cadastro; a espécie inserida já fica neste vídeo
-      ev.target.value = r.sp; PARA = i;
-      byId('inatPara').hidden = false;
-      byId('inatPara').innerHTML = t('a espécie que você inserir vai direto para o <b>registro {n}</b> · <a href="#" id="inatParaX">cancelar</a>', { n: i + 1 });
-      byId('inatParaX').onclick = (e) => { e.preventDefault(); PARA = null; byId('inatPara').hidden = true; };
-      byId('painelInat').open = true;
-      byId('painelInat').scrollIntoView({ block: 'center', behavior: 'smooth' }); byId('inatQ').focus();
-      return;
-    }
-    if (f === 'sp') {
-      r.sp = ev.target.value;
-      if (r.sp.startsWith('s:') && (S.pasta.sensiveis || []).includes(S.pasta.species[+r.sp.slice(2)][1]))
-        toast(t('Espécie sensível (muito caçada) — confira se quer mostrar.'), 'info', 4500);
-    }
-    else if (f === 'night') r.night = ev.target.checked;
+    if (f === 'sp') { const x = ev.target.value; if (x === 'novo') ev.target.value = r.sp; soltaLista(ev.target); escolheAnimal(i, x); return; }
+    if (f === 'night') r.night = ev.target.checked;
     else if (f === 'a' || f === 'b') { r.trechos[+ev.target.dataset.j][f] = Math.max(0, Math.min(fimMax(r), +ev.target.value || 0)); ordena(r); ev.target.blur(); }
     else if (f === 'temp') { r.temp = ev.target.value.trim(); r.tempSrc = 'manual'; }
     mudou(i);
-    if (f === 'sp') lerTemps(false, [i]);   // escolheu o animal: lê a temperatura deste registro (se ainda não leu)
   });
   g.addEventListener('click', (ev) => {
     const a = ev.target.closest('[data-act]'); if (!a) return;
     const i = +a.closest('.reg').dataset.i;
     const r = S.recs[i], j = +(a.dataset.j || 0);
-    if (a.dataset.act === 'play') abrePlayer(i, exc(r) ? 'view' : 'rec', j);
+    if (a.dataset.act === 'play') abreRegistro(i, j);
     if (a.dataset.act === 'semzoom') { r.trechos[j].zoom = null; mudou(i); }
     if (a.dataset.act === 'apaga') { r.trechos.splice(j, 1); mudou(i); }
     if (a.dataset.act === 'novo') {
       const k = novoTrecho(r);
       if (k < 0) { toast(t('Não há espaço livre de 1 s neste vídeo para outro trecho'), 'err', 3500); return; }
-      const j2 = ordena(r, r.trechos[k]); mudou(i); abrePlayer(i, 'rec', j2);
+      const j2 = ordena(r, r.trechos[k]); mudou(i); abreRegistro(i, j2);
     }
   });
   byId('showtemp').onchange = () => { S.showTemp = byId('showtemp').checked; S.recs.forEach((_, i) => atualiza(i, true)); aplicaFiltro(); emit('mudou'); lerTemps(false); };
@@ -273,7 +380,23 @@ export function inicia() {
       toast(t('Salvo: as próximas pastas começam com estas escolhas'), 'ok');
     } catch (e) { toast(e.message, 'err'); }
   };
-  on('rec', (i) => mudou(i));
+  on('rec', (i, junto) => mudou(i, junto));
+  document.querySelectorAll('.desfazer').forEach((b) => { b.onclick = desfaz; });
+  usaTamanho(tamanhoGuardado());
+  byId('tamanho').onclick = (ev) => {
+    const b = ev.target.closest('[data-tam]'); if (!b) return;
+    try { localStorage.setItem('tamanhoQuadros', b.dataset.tam); } catch { /* sem storage */ }
+    usaTamanho(b.dataset.tam); if (aVista(iParou())) mostraRegistro(iParou(), 'center');
+  };
+  g.addEventListener('focusin', (ev) => {   // andando com Tab, o destaque acompanha
+    const c = ev.target.closest('.reg'); if (c && +c.dataset.i !== iParou() && ev.target.matches(':focus-visible')) marcaParou(+c.dataset.i);
+  });
+  document.addEventListener('keydown', teclaNaGrade);
+  document.addEventListener('keydown', (ev) => {   // Ctrl+Z na tela 3 ou na janela do vídeo; dentro de um campo de texto vale o desfazer do próprio campo
+    if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== 'z') return;
+    if (document.querySelector('.tela.on')?.dataset.tela !== '3' || ev.target.closest?.('textarea, input:not([type=checkbox]):not([type=range])')) return;
+    ev.preventDefault(); desfaz();
+  });
 }
 
 // ---- espécies sensíveis (01/12/2026): só um aviso ao escolher; a lista fica em Programa web\preferencias.json

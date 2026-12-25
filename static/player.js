@@ -1,13 +1,14 @@
 // Player em janela: marca o trecho do registro (I/O), o zoom gradual (Z; onde começa e onde volta ao quadro inteiro),
-// o início do encerramento e o quadro da capa.
-import { byId, fx, esc, toast, nomeArq } from './util.js';
-import { S, emit, caminho, novoTrecho, ordena, fimMax, segsShort, durShort } from './estado.js';
-import { get, videoUrl } from './api.js';
+// o início do encerramento e o quadro da capa. Aberto pela tela 3, também anda entre os registros (↑ ↓) e escolhe o animal.
+import { byId, fx, esc, toast, nomeArq, soltaLista } from './util.js';
+import { S, emit, caminho, novoTrecho, ordena, fimMax, arredondaFim, segsShort, durShort } from './estado.js';
+import { get, videoUrl, thumbUrl } from './api.js';
 import { t } from './i18n.js';
 
 const v = () => byId('vv');
 let I = -1, J = 0, MODO = 'view', PARA = null, PREVIA = false, MIRA = false, SH = null;   // SH = trecho do Short sendo marcado (tela 5)
-let ARRASTOU = false;   // o bloco do encerramento foi arrastado: o clique na linha do tempo não pula o vídeo
+let ARRASTOU = false;   // algo foi arrastado na linha do tempo: o clique na linha do tempo não pula o vídeo
+let NAV = null;   // aberto pela tela 3 (25/12/2026): andar entre os registros e escolher o animal sem fechar a janela (registros.js)
 let SHX = null;   // o Short inteiro (etiqueta, outros trechos, total) — vários trechos num Short (03/12/2026)
 const rec = () => S.recs[I];
 const seg = () => rec().trechos[J];   // trecho ativo (vários trechos no mesmo vídeo)
@@ -20,11 +21,54 @@ function faixa() {
   return [+seg().a || 0, +seg().b || r.dur];
 }
 
-export function abrePlayer(i, modo, j = 0, sh = null, shx = null) {
-  SH = sh; SHX = shx || sh; I = i; J = Math.min(j, S.recs[i].trechos.length - 1); MODO = modo; PREVIA = false; MIRA = false; PARA = null;
+const aberto = () => byId('player').classList.contains('on');
+// registro aberto pela tela 3 (-1 = nenhum)
+export const registroAberto = () => (NAV && aberto() ? I : -1);
+
+export function abrePlayer(i, modo, j = 0, sh = null, shx = null, nav = null) {
+  NAV = nav; SH = sh; SHX = shx || sh; I = i; J = Math.min(j, S.recs[i].trechos.length - 1); MODO = modo; PREVIA = false; MIRA = false; PARA = null;
   const r = rec();
   byId('player').classList.add('on');
   byId('vtitle').textContent = `${i + 1} · ${nomeArq(r)}`;
+  if (NAV) byId('plSp').innerHTML = NAV.opcoes();
+  mostraBlocos();
+  if (seg().zoom) { byId('zr').value = seg().zoom.z; byId('zl').textContent = (+seg().zoom.z).toFixed(2) + '×'; }
+  carregaVideo(modo === 'view' ? 0 : faixa()[0]);
+  desenha();
+}
+
+// O navegador não toca AVI e alguns MOV (25/12/2026, como no Trailcut): o servidor prepara uma cópia leve, só para assistir
+// (a edição usa sempre o original), e a janela avisa enquanto ela não fica pronta. r.leve: true = o servidor já sabe que não toca;
+// 'sempre' = devia tocar, mas este navegador não tocou.
+let CARGA = 0;   // muda a cada vídeo aberto: a resposta que chega atrasada não entra no vídeo errado
+const temVideo = () => !!v().getAttribute('src');
+function avisoVideo(qual) { byId('vAviso').hidden = !qual; byId('vPreparando').hidden = qual !== 'preparando'; byId('vErro').hidden = qual !== 'erro'; }
+async function carregaVideo(t0, toca = true) {
+  const r = rec(), e = v(), p = caminho(r.file), n = ++CARGA, sempre = r.leve === 'sempre' ? { sempre: 1 } : {};
+  avisoVideo(''); e.removeAttribute('poster');
+  if (r.leve) {
+    e.removeAttribute('src'); e.poster = thumbUrl(p, Math.min(1, r.dur / 2), 960); e.load();
+    const aviso = setTimeout(() => { if (n === CARGA) avisoVideo('preparando'); }, 250);   // cópia já pronta: nem pisca
+    let ok = true;
+    try { await get('/api/leve', { p, ...sempre }); } catch { ok = false; }
+    clearTimeout(aviso);
+    if (n !== CARGA || !aberto()) return;   // já foi para outro vídeo
+    avisoVideo(ok ? '' : 'erro');
+    if (!ok) return;
+  }
+  e.src = videoUrl(p) + (sempre.sempre ? '&sempre=1' : '');
+  e.currentTime = t0;
+  if (toca) e.play().catch(() => {});
+}
+function naoTocou() {
+  if (I < 0 || !aberto() || PREVIA || !temVideo() || v().error?.code === 2) return;   // 2 = o servidor fechou no meio, não é o formato
+  if (rec().leve === 'sempre') { avisoVideo('erro'); return; }   // nem a cópia leve tocou
+  rec().leve = 'sempre'; carregaVideo(v().currentTime || (MODO === 'view' ? 0 : faixa()[0]));
+}
+
+// o que aparece embaixo do vídeo em cada modo
+function mostraBlocos() {
+  const modo = MODO;
   const titulos = { rec: t('Trecho'), cover: t('Capa'), short: t('Trecho do Short'), view: '' };
   byId('rotTrecho').textContent = titulos[modo];
   byId('blocoTrecho').hidden = modo === 'view';
@@ -38,22 +82,46 @@ export function abrePlayer(i, modo, j = 0, sh = null, shx = null) {
   byId('zpick').style.display = 'none';
   byId('btnZoomOrig').hidden = true; byId('btnZoomPrev').hidden = false;
   byId('zmsg').textContent = '';
+  byId('navRegs').hidden = byId('blocoAnimal').hidden = byId('atRegs').hidden = byId('atAnimal').hidden = !NAV;
+  byId('player').classList.toggle('regs', !!NAV);
+  byId('tl').title = modo === 'rec' ? t('Clique para ir ao ponto. Arraste para marcar o trecho.') : '';
+  if (NAV) {
+    byId('plSp').value = rec().sp;
+    byId('btnAnterior').disabled = NAV.vizinho(I, -1) < 0; byId('btnSeguinte').disabled = NAV.vizinho(I, 1) < 0;
+  }
   abas();
-  if (seg().zoom) { byId('zr').value = seg().zoom.z; byId('zl').textContent = (+seg().zoom.z).toFixed(2) + '×'; }
-  const e = v();
-  e.src = videoUrl(caminho(r.file));
-  e.currentTime = modo === 'view' ? 0 : faixa()[0];
-  e.play().catch(() => {});
-  desenha();
+}
+
+// o registro aberto mudou por fora (animal escolhido na janela, Desfazer): redesenha sem recomeçar o vídeo
+export function atualizaPlayer() {
+  if (registroAberto() < 0) return;
+  if (PREVIA) original();
+  MODO = rec().sp.startsWith('x:') ? 'view' : 'rec'; J = Math.min(J, rec().trechos.length - 1); MIRA = false; PARA = null;
+  mostraBlocos(); desenha();
+}
+function outroRegistro(passo) { const k = NAV ? NAV.vizinho(I, passo) : -1; if (k >= 0) NAV.abre(k); }
+
+// a lista de animais: depois de escolher com o mouse, as teclas voltam para o vídeo; quem escolhe pelo teclado continua nela até Enter ou Esc
+function ligaAnimal() {
+  const s = byId('plSp');
+  s.onkeyup = (ev) => { if (ev.key === 'Enter') s.blur(); };
+  s.onchange = () => {
+    const i = I, x = s.value, nav = NAV; if (!nav) return;
+    soltaLista(s);
+    if (x === 'novo') { s.value = rec().sp; fechaPlayer(); }   // o cadastro fica na tela 3, atrás da janela
+    nav.escolhe(i, x); atualizaPlayer();
+  };
 }
 
 export function fechaPlayer() {
-  byId('player').classList.remove('on'); v().pause(); PARA = null;
+  const nav = NAV, i = I;
+  byId('player').classList.remove('on'); v().pause(); PARA = null; NAV = null; CARGA++; avisoVideo('');
   if (PREVIA) PREVIA = false;
+  if (nav) nav.fechou(i);
 }
 
 function marca(k) {
-  if (I < 0 || PREVIA) return;
+  if (I < 0 || PREVIA || !temVideo()) return;
   const tt = +fx(v().currentTime), r = rec();
   if (MODO === 'cover') { S.capa.t = tt; emit('capaQuadro'); toast(t('Quadro da capa: {s} s', { s: fx(tt) }), 'ok', 2000); desenha(); return; }
   if (MODO !== 'rec' && MODO !== 'short') return;
@@ -64,6 +132,7 @@ function marca(k) {
   if (k === 'a') { if (tt >= b) s.b = Math.min(fimMax(r), +(tt + longo).toFixed(1)); s.a = tt; }
   else { if (fim <= a) { toast(t('O fim precisa ficar depois do início'), 'err', 2500); return; } s.b = fim; }
   if (MODO === 'short') { if (SHX && SHX.segs) segsShort(SHX); emit('short'); desenha(); return; }
+  arredondaFim(r, s, k === 'b' ? fim : undefined);
   ajustaMarcasZoom(s);   // marcas do zoom que ficaram fora do trecho novo voltam ao automático
   J = ordena(r, s); abas();   // numeração segue a ordem no vídeo
   emit('rec', I); desenha();
@@ -93,7 +162,7 @@ function trocaTrecho(k) {
   v().currentTime = faixa()[0]; desenha();
 }
 
-function verTrecho() { if (PREVIA) return; const [a, b] = faixa(); v().currentTime = a; PARA = b; v().play(); }
+function verTrecho() { if (PREVIA || !temVideo()) return; const [a, b] = faixa(); v().currentTime = a; PARA = b; v().play(); }
 
 function desenha() {
   if (I < 0 || PREVIA) return;
@@ -118,6 +187,34 @@ function desenha() {
   }
   byId('tlph').style.left = Math.min(100, (e.currentTime / d) * 100) + '%';
   desenhaZoom(); desenhaCrop();
+}
+
+// ---- arrastar na linha do tempo marca o trecho aberto (25/12/2026, como no Trailcut); sem arrastar, continua sendo o clique que vai ao ponto
+function arrastaTrecho(ev) {
+  if (MODO !== 'rec' || PREVIA || ev.button) return;
+  const tl = byId('tl'), pend = byId('tlPend'), r = rec(), x0 = ev.clientX;
+  const pos = (e) => { const b = tl.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)) * r.dur; };
+  const ini = pos(ev); let moveu = false;
+  try { tl.setPointerCapture(ev.pointerId); } catch {}
+  tl.onpointermove = (e) => {
+    if (!moveu && Math.abs(e.clientX - x0) <= 6) return;
+    if (!moveu) { moveu = true; PARA = null; v().pause(); }
+    const p = pos(e), a = Math.min(ini, p), b = Math.max(ini, p);
+    pend.hidden = false; pend.style.left = (a / r.dur) * 100 + '%'; pend.style.width = ((b - a) / r.dur) * 100 + '%';
+    byId('vinfo').textContent = `${fx(a)} → ${fx(b)} s · ${fx(b - a)} s`;
+    if (temVideo()) v().currentTime = p;
+  };
+  tl.onpointerup = tl.onpointercancel = (e) => {
+    tl.onpointermove = tl.onpointerup = tl.onpointercancel = null; pend.hidden = true;
+    if (!moveu) return;
+    ARRASTOU = true; setTimeout(() => { ARRASTOU = false; });   // o clique que vem logo depois do arraste não conta
+    if (e.type === 'pointercancel' || rec() !== r || MODO !== 'rec') { desenha(); return; }
+    const p = pos(e), s = seg(), a = +fx(Math.min(ini, p)), b = Math.min(fimMax(r), +fx(Math.max(ini, p)));
+    if (+fx(b - a) < 1) { toast(t('O trecho precisa ter pelo menos 1 s'), 'err', 2500); desenha(); return; }
+    s.a = a; s.b = b; arredondaFim(r, s, b); ajustaMarcasZoom(s); J = ordena(r, s); abas(); emit('rec', I);
+    if (temVideo()) v().currentTime = a;
+    desenha();
+  };
 }
 
 // ---- Short: retângulo 9:16 (altura inteira) no ponto escolhido na tela 5, com o lugar da etiqueta
@@ -166,7 +263,7 @@ function desenhaZoom() {
   Object.assign(byId('zbox').style, { left: q.ox + bx * q.s + 'px', top: q.oy + by * q.s + 'px', width: bw * q.s + 'px', height: bh * q.s + 'px' });
   Object.assign(byId('zdot').style, { left: q.ox + z.cx * q.s + 'px', top: q.oy + z.cy * q.s + 'px' });
 }
-function comecaMira() { if (MODO !== 'rec' || PREVIA) return; MIRA = true; v().pause(); byId('zpick').style.display = 'block'; byId('zmsg').textContent = t('clique no centro do animal…'); }
+function comecaMira() { if (MODO !== 'rec' || PREVIA || !temVideo()) return; MIRA = true; v().pause(); byId('zpick').style.display = 'block'; byId('zmsg').textContent = t('clique no centro do animal…'); }
 function mira(ev) {
   const q = retVideo(), r = rec(), b = byId('zpick').getBoundingClientRect();
   const cx = (ev.clientX - b.left - q.ox) / q.s, cy = (ev.clientY - b.top - q.oy) / q.s;
@@ -200,7 +297,7 @@ function arrastaZoom(ev) {
 }
 function nivelZoom() {
   byId('zl').textContent = (+byId('zr').value).toFixed(2) + '×';
-  if (I >= 0 && seg().zoom) { seg().zoom.z = +byId('zr').value; emit('rec', I); desenhaZoom(); }
+  if (I >= 0 && seg().zoom) { seg().zoom.z = +byId('zr').value; emit('rec', I, 'nivel'); desenhaZoom(); }
 }
 // ---- onde o zoom começa e onde volta ao quadro inteiro (07/12/2026), em segundos do VÍDEO: trecho.zoom.ini / .fim.
 // Sem "ini" = automático (1,5 s depois do início do trecho); sem "fim" = fica aproximado até o fim do trecho.
@@ -219,7 +316,7 @@ function ajustaMarcasZoom(sg) {
   if (z.fim != null && (z.fim > b - Z_MOV || z.fim < (z.ini != null ? z.ini : a) + Z_MOV)) delete z.fim;
 }
 function marcaZoom(k) {
-  if (MODO !== 'rec' || PREVIA || I < 0) return;
+  if (MODO !== 'rec' || PREVIA || I < 0 || !temVideo()) return;
   const z = seg().zoom, tt = +fx(v().currentTime);
   if (!z) { toast(t('Marque o animal primeiro (Z) — depois, onde o zoom começa e onde termina'), 'err', 3500); return; }
   if (k === 'ini') {
@@ -263,23 +360,27 @@ function arrastaMarcaZoom(ev, k) {
 function tiraZoom() { seg().zoom = null; byId('zmsg').textContent = ''; emit('rec', I); if (PREVIA) original(); desenhaZoom(); }
 async function previaZoom() {
   const z = seg().zoom; if (!z) return;
+  const alvo = seg(), vale = () => aberto() && MODO === 'rec' && I >= 0 && seg() === alvo;
   const [a, b] = faixa(); byId('zmsg').innerHTML = '<span class="spinner"></span> ' + t('gerando prévia…');
   try {
     const j = await get('/api/zoompreview', { p: caminho(rec().file), start: a, end: b, cx: z.cx, cy: z.cy, z: z.z,
       ...(z.ini != null ? { ini: z.ini } : {}), ...(z.fim != null ? { fim: z.fim } : {}) });
-    PREVIA = true; PARA = null; desenhaZoom();
+    if (!vale()) return;
+    PREVIA = true; PARA = null; CARGA++; avisoVideo(''); desenhaZoom();
     byId('blocoTrecho').style.visibility = 'hidden'; byId('btnZoomOrig').hidden = false; byId('btnZoomPrev').hidden = true;
     v().src = j.url; v().play().catch(() => {});
     byId('zmsg').textContent = t('prévia (baixa resolução, sem som)');
-  } catch (e) { byId('zmsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  } catch (e) { if (vale()) byId('zmsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 }
 function original() {
   PREVIA = false; byId('blocoTrecho').style.visibility = ''; byId('btnZoomOrig').hidden = true; byId('btnZoomPrev').hidden = false;
-  v().src = videoUrl(caminho(rec().file)); v().currentTime = faixa()[0]; byId('zmsg').textContent = ''; desenha();
+  carregaVideo(faixa()[0], false); byId('zmsg').textContent = ''; desenha();
 }
 
 export function iniciaPlayer() {
   byId('btnFechar').onclick = fechaPlayer;
+  byId('btnAnterior').onclick = () => outroRegistro(-1); byId('btnSeguinte').onclick = () => outroRegistro(1);
+  ligaAnimal();
   byId('player').addEventListener('click', (ev) => { if (ev.target.id === 'player') fechaPlayer(); });
   byId('btnMarkA').onclick = () => marca('a');
   byId('btnMarkB').onclick = () => marca('b');
@@ -301,20 +402,27 @@ export function iniciaPlayer() {
   byId('tlZi').onpointerdown = (ev) => arrastaMarcaZoom(ev, 'ini');
   byId('tlZf').onpointerdown = (ev) => arrastaMarcaZoom(ev, 'fim');
   byId('tl').onclick = (ev) => { if (ARRASTOU) { ARRASTOU = false; return; } if (PREVIA) return; const b = byId('tl').getBoundingClientRect(); v().currentTime = ((ev.clientX - b.left) / b.width) * rec().dur; };
+  byId('tl').onpointerdown = arrastaTrecho;
+  byId('tl').ondragstart = (ev) => ev.preventDefault();   // com algo selecionado na página, o navegador tentava carregar a seleção e cancelava o arraste
+  v().addEventListener('error', naoTocou);
   v().addEventListener('timeupdate', () => { if (PARA != null && v().currentTime >= PARA) { v().pause(); PARA = null; } desenha(); });
-  v().addEventListener('loadedmetadata', () => { desenhaZoom(); desenhaCrop(); });
+  v().addEventListener('loadedmetadata', () => { if (!v().videoWidth) naoTocou(); desenhaZoom(); desenhaCrop(); });   // sem largura: só o som toca (ex.: MOV antigo)
   window.addEventListener('resize', () => { desenhaZoom(); desenhaCrop(); });
   byId('shcrop').querySelector('.alca').onpointerdown = arrastaCrop;
   document.addEventListener('keydown', (ev) => {
     if (!byId('player').classList.contains('on') || ev.target.tagName === 'INPUT' && ev.target.type !== 'range') return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;   // Ctrl+Z é o Desfazer da tela 3, não o zoom
     const k = ev.key.toLowerCase();
+    if (ev.target.tagName === 'SELECT') { if (k === 'escape') ev.target.blur(); return; }   // digitando o nome do animal na lista
     if (k === 'escape') { if (MIRA) { MIRA = false; byId('zpick').style.display = 'none'; byId('zmsg').textContent = ''; } else fechaPlayer(); }
     else if (MODO === 'rec' && k === 'z') comecaMira();
     else if (MODO !== 'view' && k === 'i') marca('a');
     else if ((MODO === 'rec' || MODO === 'short') && k === 'o') marca('b');
     else if (MODO !== 'view' && k === 'p') verTrecho();
     else if (MODO === 'rec' && k === 'n') trocaTrecho('novo');
-    else if (k === ' ') { ev.preventDefault(); v().paused ? v().play() : v().pause(); }
+    else if (k === ' ') { ev.preventDefault(); if (temVideo()) v().paused ? v().play() : v().pause(); }
+    else if (NAV && (k === 'arrowup' || k === 'arrowdown')) { ev.preventDefault(); outroRegistro(k === 'arrowup' ? -1 : 1); }
+    else if (NAV && (k === 'a' || k === 'd')) { if (k === 'a') NAV.repete(I); else NAV.exclui(I); atualizaPlayer(); }
     else if (k === 'arrowleft' || k === 'arrowright') {
       ev.preventDefault(); v().pause(); v().currentTime += (k === 'arrowleft' ? -1 : 1) * (ev.shiftKey ? 1 : 1 / (rec().fps || 30));
     }

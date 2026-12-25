@@ -38,7 +38,7 @@ function usos(u) {   // "já usada em 03/12/2026 — título"
 function painelGrupo(P) {
   const G = P.grupo || [];
   let h = '';
-  if (P.parte_de) h += `<div class="painel" style="border-color:var(--amber)"><b>${t('Esta pasta faz parte de uma edição com várias pastas.')}</b>
+  if (P.parte_de) h += `<div class="painel" style="border-color:var(--aviso-linha)"><b>${t('Esta pasta faz parte de uma edição com várias pastas.')}</b>
     <span class="small mut">${t('A edição está salva na pasta mais recente: {p}', { p: esc(P.parte_de) })}</span>
     <div class="linha" style="margin-top:8px"><button class="btn prim peq" id="btnAbreGrupo">${t('Abrir a edição com várias pastas')}</button>
     <span class="small mut">${t('ou siga aqui para editar só esta pasta')}</span></div></div>`;
@@ -49,7 +49,7 @@ function painelGrupo(P) {
       ${g.principal ? `<span class="selo amb">${t('principal')}</span>` : ''} ${usos(g.usada)}
       <button class="btn peq fantasma" data-tira="${k}" title="${t('tirar esta pasta da edição (nada é apagado)')}">${t('✕ Tirar')}</button></span></li>`).join('')}</ul>
     ${(P.grupo_faltando || []).map((p) => `<div class="small err">${t('Pasta não encontrada (ficou de fora): {p}', { p: esc(p) })}</div>`).join('')}
-    ${(P.grupo_avisos || []).map((a) => `<div class="small" style="color:var(--amber);margin-top:6px">⚠ ${esc(a)}</div>`).join('')}</div>`;
+    ${(P.grupo_avisos || []).map((a) => `<div class="small" style="color:var(--aviso);margin-top:6px">⚠ ${esc(a)}</div>`).join('')}</div>`;
   else if (G.length === 1 && G[0].usada && G[0].usada.length) h += `<div class="painel" style="border-color:var(--err)">
     <b>${t('Esta pasta já foi usada em vídeo')}</b> ${usos(G[0].usada)}
     <div class="small mut" style="margin-top:6px">${G[0].usada.map((u) => `${esc(dia(u.data.replace('T', ' ')))} · ${esc(u.titulo || t('(sem título)'))}${u.pastas > 1 ? ` (${tp(u.pastas - 1, 'junto com outra {n} pasta', 'junto com outras {n} pastas')})` : ''} · ${tp(u.registros.length, '{n} registro', '{n} registros')}`).join('<br>')}</div></div>`;
@@ -105,14 +105,14 @@ export function desenha() {
     </div>
     ${(P.defeitos || []).length ? `<div class="painel" style="border-color:var(--err)"><b>${tp(P.defeitos.length, '{n} vídeo ficou de fora por defeito', '{n} vídeos ficaram de fora por defeito')}</b>
       <ul class="checklist">${P.defeitos.map((x) => `<li><span class="ic er">✕</span><span><b>${esc(x.nome || x.file)}</b> — ${esc(x.motivo)}</span></li>`).join('')}</ul></div>` : ''}
-    ${P.records.some((r) => r.audio === false) ? `<div class="painel" style="border-color:var(--amber)"><b>${t('{n} vídeo(s) sem áudio', { n: P.records.filter((r) => r.audio === false).length })}</b>
+    ${P.records.some((r) => r.audio === false) ? `<div class="painel" style="border-color:var(--aviso-linha)"><b>${t('{n} vídeo(s) sem áudio', { n: P.records.filter((r) => r.audio === false).length })}</b>
       <span class="small mut">${t('entram no vídeo com silêncio no lugar do som:')} ${esc(P.records.filter((r) => r.audio === false).map((r) => nomeArq(r)).join(', '))}</span></div>` : ''}
-    ${outros.length ? `<div class="painel" style="border-color:var(--amber)"><b>${t('Vídeos em mais de um formato.')}</b>
+    ${outros.length ? `<div class="painel" style="border-color:var(--aviso-linha)"><b>${t('Vídeos em mais de um formato.')}</b>
       <span class="small mut">${t('O vídeo sai em {f} (o maior);', { f: esc(P.principal.replace('x', '×').replace('@', ' · ') + ' fps') })}
       ${outros.map(([f, n]) => tp(n, '{n} vídeo em {f} fps', '{n} vídeos em {f} fps', { f: esc(f.replace('x', '×').replace('@', ' · ')) })).join(', ')}
       ${outros.reduce((s, [, n]) => s + n, 0) > 1 ? t('serão ampliados para ele na conversão (cor e velocidade não mudam; se a proporção for outra, como 4:3, entram faixas pretas nas laterais).') : t('será ampliado para ele na conversão (cor e velocidade não mudam; se a proporção for outra, como 4:3, entram faixas pretas nas laterais).')}
       ${t('Comum em câmeras que gravam com menos resolução à noite.')}</span></div>` : ''}
-    ${P.records.length && !P.formats_ok.includes(P.principal) ? `<div class="painel" style="border-color:var(--amber)">
+    ${P.records.length && !P.formats_ok.includes(P.principal) ? `<div class="painel" style="border-color:var(--aviso-linha)">
       <div class="tit"><h2>${t('Formato novo: {f}', { f: esc(fm.join(', ')) })}</h2><p>${t('ainda não há perfil de conversão nem modelo de edição para ele')}</p></div>
       <p class="small mut" style="margin:0 0 10px">${t('O programa lê os vídeos desta pasta (resolução, fps, bitrate, áudio) e cria o perfil e o modelo automaticamente, a partir do modelo mais parecido. Fica salvo para as próximas pastas.')}</p>
       <button class="btn prim" id="btnFormato">${t('Criar perfil automático')}</button> <span id="fmtMsg" class="small"></span></div>` : ''}

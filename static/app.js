@@ -102,6 +102,7 @@ export async function vai(n) {
   if (n === 5) shorts.desenha();
   if (n === FIM && !CONVERTENDO) { editar.mostraRevisao(); editar.desenhaRevisao(); }
   window.scrollTo({ top: 0 });
+  if (n === 3) registros.voltaOndeParou();
   desenhaEtapas(); desenhaRodape();
 }
 
@@ -113,6 +114,16 @@ function seletorIdioma() {   // seletor no topo (03/12/2026): troca e recarrega;
     if (S.pasta && S.dir) salvaAndamento(true);
     setTimeout(() => trocaIdioma(s.value, S.pasta ? S.dir : ''), 300);
   };
+}
+
+// tema claro (padrão) ou escuro (23/12/2026): só a aparência do programa, nada muda nos vídeos; a escolha fica no navegador (static/tema.js)
+function botaoTema() {
+  const b = byId('btnTema'), dica = () => {   // o ícone mostra o tema para onde o clique leva: lua = escuro, sol = claro
+    const x = document.documentElement.dataset.tema === 'escuro' ? t('Mudar para o tema claro') : t('Mudar para o tema escuro');
+    b.title = x; b.setAttribute('aria-label', x);
+  };
+  b.onclick = () => { window.trocaTema(); dica(); };
+  dica();
 }
 
 let PID_ATUAL = 0;
@@ -176,6 +187,7 @@ async function inicia() {
   await carregaIdioma();
   traduzPagina();
   seletorIdioma();
+  botaoTema();
   iniciaPlayer();
   pasta.inicia(); camera.inicia(); registros.inicia(); textos.inicia(); shorts.inicia(); editar.inicia();
   visual.inicia(() => CONVERTENDO);

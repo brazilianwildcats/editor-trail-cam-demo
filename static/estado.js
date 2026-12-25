@@ -19,6 +19,7 @@ export const S = {
   fimTxt: { edit: false, title: '', sub: '' },   // textos do encerramento (tela 4); vazio = padrão
   shorts: { on: true, end: { edit: false, l1: '', l2: '' }, endDur: 3, items: [] },   // endDur: segundos do texto final (mín. 3)   // tela 5: um Short por vídeo (1 a 5)
   sujoRegs: true,     // registros mudaram desde o último rascunho
+  parou: '',          // arquivo do último registro aberto ou mudado na tela 3 ("Você parou aqui", 25/12/2026)
   etapa: 1,
 };
 
@@ -42,6 +43,13 @@ export function trocaEspecies(j) {
   const sci = S.recs.map((r) => (r.sp.startsWith('s:') ? S.pasta.species[+r.sp.slice(2)][1] : null));
   S.pasta.species = j.species; S.pasta.pt = j.pt; S.pasta.de = j.de || {}; S.pasta.sem_pegada = j.sem_pegada; S.pasta.fichas = j.fichas || {}; S.pasta.iucn_cad = j.iucn_cad || {}; S.pasta.minhas = j.minhas;
   S.recs.forEach((r, i) => { if (sci[i]) { const k = j.species.findIndex((s) => s[1] === sci[i]); r.sp = k >= 0 ? 's:' + k : ''; } });
+}
+// escolha do registro que não muda quando a lista de espécies muda: pelo nome científico (andamento salvo e Desfazer)
+export const spGuardado = (c) => (c && c.startsWith('s:') ? 'sci:' + S.pasta.species[+c.slice(2)][1] : c);
+export function spDeGuardado(c) {
+  if (!c || !c.startsWith('sci:')) return c || '';
+  const k = S.pasta.species.findIndex((s) => s[1] === c.slice(4));
+  return k >= 0 ? 's:' + k : '';
 }
 export function ordemEsp() {
   const chave = (k) => nomeEsp(k).replace(/^\[/, '');
@@ -83,7 +91,7 @@ export function carregaPasta(j, dir) {
   const ss = (sv && sv.shorts) || {};
   S.shorts = { on: ss.on !== false, endDur: Math.max(3, Math.round(+ss.end_dur || 3)), end: { edit: !!(ss.end && (ss.end[0] || ss.end[1])), l1: (ss.end && ss.end[0]) || '', l2: (ss.end && ss.end[1]) || '' },
     items: (ss.items || []).filter((x) => S.recs.some((r) => r.file === x.file)) };
-  S.sujoRegs = true;
+  S.sujoRegs = true; S.parou = '';
 }
 
 // --- encerramento (regra de 30/11/2026): SEMPRE o último vídeo da ordem cronológica
@@ -174,6 +182,18 @@ export function normCapa(c) {
 // --- trechos de um registro (vários trechos no mesmo vídeo; cada um vira um registro no vídeo, com corte seco)
 // fim máximo de um trecho: último quadro do arquivo, arredondado para BAIXO (20,085 s -> 20,0 s)
 export const fimMax = (r) => Math.floor((r.dur - 0.05) * 10) / 10;
+// trecho marcado na janela do vídeo dura segundos inteiros (25/12/2026, pedido do usuário): o início fica onde a pessoa marcou e só o fim
+// avança (2,3 a 12,5 = 10,2 s vira 2,3 a 13,3 = 11 s). Perto do fim do arquivo vai até o último quadro; se for encostar no trecho seguinte
+// do mesmo vídeo, fica como marcado. Número escrito no quadro e Shorts não passam por aqui. O fim marcado de verdade é lembrado, para
+// mudar o início depois não empurrar o fim mais uma vez.
+const MARCADO = new WeakMap();
+export function arredondaFim(r, s, fim) {
+  const m = MARCADO.get(s), b = fim ?? (m && m.ate === s.b ? m.b : s.b), dur = +(b - s.a).toFixed(1);
+  const novo = +(s.a + Math.ceil(dur)).toFixed(1);
+  const seguinte = r.trechos.some((x) => x !== s && x.a >= b && x.a < Math.min(novo, fimMax(r)));
+  s.b = seguinte ? b : Math.max(b, Math.min(novo, fimMax(r)));
+  MARCADO.set(s, { b, ate: s.b });
+}
 export const ordenados = (r) => [...r.trechos].sort((x, y) => x.a - y.a);
 // põe os trechos na ordem do vídeo (T1 = o que vem primeiro); devolve a nova posição de 'obj'
 export function ordena(r, obj) { r.trechos.sort((x, y) => x.a - y.a); return obj ? r.trechos.indexOf(obj) : -1; }
@@ -263,20 +283,17 @@ export function shortsParaServidor() {
 // Salva sozinho a cada mudança; ao abrir a pasta de novo, tudo volta como estava (etapa, animais, trechos, zoom,
 // temperaturas, textos, capa, encerramento, Shorts). Espécie guardada pelo nome científico (a lista pode mudar).
 export function fotoEstado() {
-  const sp = (c) => (c && c.startsWith('s:') ? 'sci:' + S.pasta.species[+c.slice(2)][1] : c);
   return {
     versao: 1, salvo: new Date().toISOString(), etapa: S.etapa, cam: S.cam, showTemp: S.showTemp, showRec: S.showRec, showMoon: S.showMoon, showEco: S.showEco, showDays: S.showDays,
-    recs: S.recs.map((r) => ({ file: r.file, sp: sp(r.sp), trechos: r.trechos, temp: r.temp, tempSrc: r.tempSrc, night: r.night })),
-    textos: S.textos, capa: S.capa, fimTxt: S.fimTxt, shorts: S.shorts,
+    recs: S.recs.map((r) => ({ file: r.file, sp: spGuardado(r.sp), trechos: r.trechos, temp: r.temp, tempSrc: r.tempSrc, night: r.night })),
+    textos: S.textos, capa: S.capa, fimTxt: S.fimTxt, shorts: S.shorts, parou: S.parou,
   };
 }
 export function aplicaEstado(e) {
   if (!e || !e.recs) return false;
-  const idx = (sci) => S.pasta.species.findIndex((s) => s[1] === sci);
   for (const x of e.recs) {
     const r = S.recs.find((y) => y.file === x.file); if (!r) continue;   // vídeo apagado da pasta: ignora
-    let sp = x.sp || '';
-    if (sp.startsWith('sci:')) { const k = idx(sp.slice(4)); sp = k >= 0 ? 's:' + k : ''; }
+    let sp = spDeGuardado(x.sp);
     if (sp.startsWith('x:')) sp = 'x:excluir';   // andamento antigo ("pessoa", "veado", "sem animal")
     r.sp = sp; r.night = !!x.night;
     if (Array.isArray(x.trechos) && x.trechos.length) r.trechos = x.trechos.map((s) => ({ a: +s.a || 0, b: Math.min(fimMax(r), +s.b || r.dur), zoom: s.zoom || null }));
@@ -289,6 +306,7 @@ export function aplicaEstado(e) {
   S.textos = e.textos || null; S.capa = e.capa || null;
   if (e.fimTxt) S.fimTxt = e.fimTxt;
   if (e.shorts) { S.shorts = e.shorts; S.shorts.items = (S.shorts.items || []).filter((x) => S.recs.some((r) => r.file === x.file)); }
+  S.parou = S.recs.some((r) => r.file === e.parou) ? e.parou : '';
   S.rascunho = null; S.sujoRegs = true;
   return true;
 }
